@@ -1,0 +1,3351 @@
+/* hmedia — the app's own layer. The palette, type scale, spacing and control
+ * height all come from vendor/tokens.css, which is vendored BYTE-IDENTICAL
+ * from hmkit and checked by `hmkit/tools/design-check`. Never edit that file
+ * here; edit it in hmkit and push it out.
+ *
+ * Before this, main.css carried 60-odd hardcoded hexes, a purple gradient
+ * nothing else in the house uses, and no dark mode at all - so PRQ-2.13 could
+ * not be met without a restyle, and the app did not look like its siblings on
+ * the same phone.
+ */
+
+/* `hidden` MEANS HIDDEN, and it did not.
+ *
+ * The browser's own rule is `[hidden] { display: none }` in the USER-AGENT
+ * stylesheet, and any author rule beats a UA rule whatever the specificity.
+ * `.nav-btn { display: inline-flex }` is an author rule - so every
+ * `el.hidden = true` in the nav did nothing at all, and every deployment drew
+ * every module's button regardless of what its profile declared.
+ *
+ * That is the whole reason `applyModules()` looked correct and changed
+ * nothing: hmart and hmfood have been showing the meme editor's button since
+ * they existed, and hmfoto showed "Make a photograph" for a module it does not
+ * have. Verified by RENDERING, which is how it was finally caught - reading
+ * `/api/version` back proved only that the server knew, not that the page
+ * listened.
+ *
+ * `!important` here rather than a more specific selector, because the next
+ * component with its own `display` would reintroduce it: this has to win
+ * against rules nobody has written yet.
+ */
+[hidden] { display: none !important; }
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    /* The notch and the home indicator. viewport-fit=cover is set in the head,
+       which hands us the whole screen INCLUDING the unsafe strips - so the
+       insets have to be paid back somewhere, and the shell is that somewhere. */
+    background: var(--bg);
+}
+
+body {
+    font-family: var(--font-ui);
+    font-size: var(--text-md);
+    line-height: 1.5;
+    color: var(--text);
+    background-color: var(--bg);
+    padding-left: var(--safe-l);
+    padding-right: var(--safe-r);
+    -webkit-text-size-adjust: 100%;
+}
+
+/* EVERY text control is 16px. Below 16px iOS Safari zooms the page on focus
+   and does not zoom back out, so a 14px search box leaves the user in a
+   magnified layout with no way back. It is the single most-cited rule in the
+   kit and it is cheap to keep. */
+input, select, textarea, button {
+    font-family: inherit;
+    font-size: var(--text-md);
+    color: var(--text);
+}
+
+input, select, textarea {
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    min-height: var(--control-h);
+    padding: 0 var(--space-3);
+}
+
+textarea { padding: var(--space-3); }
+
+input:focus, select:focus, textarea:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-color: var(--accent);
+}
+
+/* Login Screen */
+.login-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* The signature accent, not a purple gradient nothing else in the house
+       uses. One accent identifies the family of apps. */
+    background: var(--bg);
+}
+
+.login-container {
+    background: var(--bg-raised);
+    padding: 2rem;
+    border-radius: 8px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    width: 100%;
+    max-width: 400px;
+}
+
+.login-container h1 {
+    text-align: center;
+    margin-bottom: 0.5rem;
+    color: var(--text);
+}
+
+.login-container > p {
+    text-align: center;
+    color: var(--text-muted);
+    margin-bottom: 1.5rem;
+}
+
+.btn-block {
+    width: 100%;
+    margin-top: 1rem;
+}
+
+/* The no-access page's link to HMC is an <a> drawn as a button. */
+a.btn.btn-block {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+
+/* Header */
+.header {
+    background-color: var(--bg-raised);
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+    padding: 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+/* The name has one size, 20px bold, in every HM app, and is never cut
+   (hmkit design/maui.md, P2). */
+.app-name {
+    flex: 0 0 auto;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 24px;
+    white-space: nowrap;
+}
+@media (max-width: 599px) {
+    .header { flex-wrap: wrap; }
+    .app-name { flex-basis: 100%; }
+}
+
+/* `.header nav` and `.user-info` are gone with the nav they styled: seven
+   word-labelled buttons in a wrapping row, plus a username and a Logout beside
+   them. They are five icons and an account button now. */
+
+.nav-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-h);
+    background-color: var(--bg-sunken);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 0 var(--space-4);
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: var(--text-sm);
+    transition: background-color var(--transition);
+}
+
+.nav-btn:hover { background-color: var(--bg-hover); }
+
+.nav-btn.active {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+}
+
+/* THE INK ON A SOLID DANGER FILL, and it CANNOT be one value.
+ *
+ * Measured against `--danger` in both themes: light is #c0281f, where white
+ * is 5.89:1 and the near-black `--accent-ink` is 3.34:1 - under the floor.
+ * Dark is #ff6b5e, where it is the other way round: white 2.79:1, near-black
+ * 7.05:1. So a single ink is unreadable in one theme or the other, which is
+ * the "an ink restated for one theme leaks into the other" trap with no skin
+ * involved at all. Defined in all three theme blocks, like every other token
+ * that differs: bare `:root`, the media query guarded against an explicit
+ * light choice, and `[data-theme="dark"]`.
+ *
+ * `--danger` itself is NOT redefined here - it is the vendored token and it
+ * already flips per theme. This is only the thing that sits on top of it.
+ *
+ * AND BOTH RULES BELOW ARE `.btn.btn-x`, NOT `.btn-x`. Written as the bare
+ * modifier they sat 400 lines ABOVE `.btn { background: var(--bg-sunken) }`
+ * and lost to it at equal specificity - so the harness reported Delete and
+ * Cancel painted in exactly the same grey as everything else, off a build
+ * where both had been changed. **The fourth time a base rule has outranked
+ * its own modifier by arriving later** in this house (the empty favourites
+ * button, hmkit design/style.md, hmtrip's `.bar>label.btn`). Specificity, not
+ * source order. */
+:root { --danger-ink: #ffffff; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --danger-ink: #0b0b0b; }
+}
+:root[data-theme="dark"] { --danger-ink: #0b0b0b; }
+
+/* DESTRUCTIVE IS SOLID (operator, hmedia#100). It was an outline button, which
+ * put it in the same visual class as every neutral control on the row while
+ * Save was the only filled one - so the row read as "one real button and some
+ * text", and the one that cannot be undone was the quietest thing on it.
+ *
+ * Colour is not what tells it apart, and cannot be: the house accent is a
+ * red-orange and `--danger` is its neighbour on the wheel (tokens.css says so
+ * next to the value). What tells it apart is the WORD, which it always
+ * carries, and the divider it sits behind. */
+.btn.btn-danger {
+    background: var(--danger);
+    color: var(--danger-ink);
+    border: 1px solid var(--danger);
+}
+
+.btn.btn-danger:hover {
+    /* Darker rather than inverted: an inverting hover on a solid control
+       reads as a state change, and this button has no state. */
+    filter: brightness(0.92);
+}
+
+/* CANCEL IS A WORD (operator, hmedia#100). A filled grey button beside a
+ * filled accent one is two buttons competing for the same glance, and the
+ * grey one is the one that throws work away. Quiet, but a full tap target -
+ * what comes off is the fill, never the 44px. */
+.btn.btn-quiet {
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid transparent;
+}
+
+.btn.btn-quiet:hover {
+    background: var(--bg-sunken);
+    color: var(--text);
+}
+
+/* `.btn.btn-success`, for the reason above: it sits 400 lines before `.btn`
+   and would otherwise lose its background to it. */
+.btn.btn-success {
+    background: var(--bg-raised);
+    color: var(--success);
+    border: 1px solid var(--success);
+}
+
+.btn.btn-success:hover {
+    background: var(--success);
+    color: var(--bg-raised);
+}
+
+/* THE DISPLAY TYPEFACE IS A SKIN AXIS (styles/skins.css).
+ *
+ * One rule, because there is one place headings are decided: a per-skin
+ * selector anywhere else is how a skin stops being paint and starts being a
+ * fork. Consumed with a fallback, so `default` defines nothing and the
+ * vendored tokens.css needs no new token.
+ *
+ * SYSTEM STACKS ONLY, and that was the operator's call. The CSP admits fonts
+ * from fonts.googleapis.com alone, a hosted face is a request on the critical
+ * path, and a family archive opened on a phone in a museum must not wait for
+ * a font before it can show a painting. */
+h1, h2, h3 {
+    font-family: var(--font-display, var(--font-ui));
+}
+
+/* Main App */
+#main-app {
+    min-height: 100vh;
+}
+
+#main-content {
+    /* A TOKEN because a skin pays it back. `album` runs its grid to the edges
+       of the screen with `--grid-bleed: var(--page-inset)`, so a hand-typed
+       1rem in either place becomes a stripe down both sides the day the other
+       one changes. */
+    padding: var(--page-inset, 1rem);
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+/* Empty State */
+.empty-state {
+    text-align: center;
+    padding: 3rem;
+    background: var(--bg-raised);
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.empty-state h2 {
+    margin-bottom: 1rem;
+    color: var(--text);
+}
+
+.empty-state p {
+    margin-bottom: 1.5rem;
+    color: var(--text-muted);
+}
+
+/* Settings Page */
+.settings-page {
+    background: var(--bg-raised);
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    padding: 1.5rem;
+}
+
+.settings-section {
+    margin-bottom: 2rem;
+}
+
+.settings-section h3 {
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--bg-hover);
+}
+
+.settings-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--bg);
+}
+
+.settings-item label {
+    font-weight: bold;
+    min-width: 120px;
+}
+
+.status-healthy {
+    background-color: var(--bg-sunken);
+    color: var(--success);
+}
+
+.status-error {
+    background-color: var(--bg-sunken);
+    color: var(--danger);
+}
+
+.offline {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background-color: var(--danger);
+    color: var(--accent-ink);
+    text-align: center;
+    padding: 0.5rem;
+    z-index: 1000;
+}
+
+.hidden {
+    display: none;
+}
+
+/* The column count is CHOSEN, not inferred from the width.
+ *
+ * `auto-fill, minmax(250px, 1fr)` decides for you, which is why there was no
+ * size control: at 390px it always produced exactly one column and at 1280px
+ * always five, and no button could say otherwise. `--cols` is set by
+ * app.setGridCols() from a per-device preference; the default still comes from
+ * the width (1 on a phone, 3 on a desktop) - it is the DEFAULT that is
+ * responsive, not the control. */
+.meme-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+    /* THE GUTTER AND THE BLEED ARE SKIN AXES. `gallery` hangs its pictures
+       with 40px between them; `album` puts a hairline between them and runs
+       the grid past the page inset, because in a photo library the pictures
+       are the page. */
+    margin-inline: calc(-1 * var(--grid-bleed, 0px));
+    /* Reported as "the memes merge visually". 1rem between two pictures that
+       both bleed to their own edges is not a gap you can see - there is no
+       margin inside a meme, so the only white space in the column was this,
+       and it read as one tall picture with a seam. */
+    gap: var(--grid-gutter, var(--space-5, 2rem));
+}
+
+/* THE DAY OR MONTH A RUN OF CARDS BELONGS TO.
+ *
+ * `grid-column: 1 / -1` because it lives INSIDE the grid: a heading outside it
+ * would need the grid to be a series of grids, one per group, and then the
+ * column count would reset at every heading and the cards would not line up
+ * down the page.
+ *
+ * Sticky, so the day you are looking at is still named when you are half way
+ * through it - which is the whole reason to group at all. `top: 0` is right
+ * here because `#main-content` scrolls with the document; the offset that
+ * matters is paid by `scroll-margin-top` on the cards, so an anchored card
+ * does not land underneath this. */
+/* A tile still to come (app.paintGhosts) and a tile whose picture is still
+   on its way: the same quiet square, so a fast scroll shows the grid's shape
+   filling in rather than gaps. The ghost takes the skin's crop, square where
+   the skin sets none: the one shape a picture not yet known can have. */
+.meme-grid .tile-ghost {
+    aspect-ratio: var(--card-media-ratio, 1);
+    background: var(--base-2);
+}
+/* Album only: elsewhere a transparent PNG would sit on the grey for good. */
+:root[data-skin="album"] .meme-grid .meme-card-media:has(> img) { background: var(--base-2); }
+
+.meme-grid .group-head,
+.meme-grid .chapter-head {
+    grid-column: 1 / -1;
+    position: sticky;
+    /* Under the app header, not behind it; while selecting, under the select
+       bar too (HMC#294). Both heights are measured by app.measureHeader(). */
+    top: var(--header-h, 0px);
+    z-index: 3;
+    margin: 0;
+    padding: var(--space-2) 0;
+    background: var(--bg);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+.meme-grid .group-head:first-child,
+.meme-grid .chapter-head:first-child { padding-top: 0; }
+.meme-card { scroll-margin-top: calc(var(--control-h) + var(--space-3)); }
+
+/* A LINE BETWEEN THEM, at one-across only.
+ *
+ * `.meme-card + .meme-card` follows DOM order. In one column that is visual
+ * order and the rule means "between consecutive memes"; in a grid it would
+ * draw a line above the second and third card of every row, which is a line
+ * down the middle of a contact sheet. So it is keyed to the column count the
+ * grid publishes (`setGridCols`), not to a media query - the count is a
+ * per-device preference and the width only decides its default.
+ *
+ * The gap belongs to the grid, so the rule pays half of it back as padding:
+ * a rule flush against the next picture reads as part of it. */
+.meme-grid[data-cols="1"] .meme-card + .meme-card {
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-5, 2rem);
+}
+
+/* minmax(0, 1fr), not 1fr: a grid item's default `min-width: auto` is its
+ * content, so a wide image refuses to shrink and the row overflows the page
+ * sideways instead of the picture getting smaller. */
+
+.timeline-bar {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    margin-bottom: 1rem;
+}
+/* ON A PHONE THE SEARCH GETS ITS OWN ROW. Six controls beside it (RU/EN,
+ * hmedia#132, was the sixth) left a 69px field that showed "Sea"; a field
+ * people type into most must show what they typed. */
+@media (max-width: 480px) {
+    .timeline-bar { flex-wrap: wrap; }
+    .timeline-bar .timeline-search { flex-basis: 100%; }
+}
+
+/* HMFOTO'S FOUR ICONS (hmedia#217) stay one row at every width. On a phone
+ * the field, once opened, takes a row of its own UNDER them rather than
+ * between the magnifier and the heart, so opening search does not move the
+ * three controls the thumb already knows. */
+@media (max-width: 480px) {
+    .timeline-bar-compact .timeline-search { order: 5; }
+    /* Eight 44px controls with the wrench (8.03.0) are 352px; a 390px phone
+     * leaves 358 between its gutters, so the row keeps no gap. With the kit's
+     * 8px gap the wrench wrapped to a row of its own, under the magnifier,
+     * which is not "the last icon in that line" (render, Chromium and WebKit). */
+    .timeline-bar-compact { gap: 0; justify-content: space-between; }
+}
+
+.timeline-search {
+    flex: 1 1 auto;
+    min-width: 0;
+    /* 16px exactly: below it iOS Safari zooms the page on focus and does not
+     * zoom back, and this is the one field in the app people type into most. */
+    font-size: var(--text-md);
+    height: var(--control-h, 44px);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md, 8px);
+    background-color: var(--bg-raised);
+    color: var(--text);
+}
+
+/* `.btn.btn-icon`, NOT `.btn-icon`, and this is a bug that shipped invisible.
+ *
+ * `.btn` is defined ~200 lines BELOW this and sets `padding: 0 var(--space-5)`.
+ * Both are one class - (0,1,0) - so the later one wins the property, and the
+ * modifier written to remove the padding lost to the base rule it was written
+ * to override. A 44px-wide button then carried 48px of padding: the content
+ * box clamps to 0, and an inline `<svg>` inside it is a flex item with nothing
+ * to occupy, so **it renders at zero width**.
+ *
+ * The favourites filter was reported as "empty and impossible to determine if
+ * enabled or not". The glyph was there the whole time - in the DOM, with its
+ * `width="18"` attribute intact, measuring 0x18. The column-count button beside
+ * it has the same defect and hid it, because a text glyph overflows a zero
+ * content box and is still painted while an SVG is not.
+ *
+ * This is the third time in this codebase's history that a base rule has
+ * outranked its own modifier by arriving later (hmkit design/style.md, and
+ * hmtrip's `.bar>label.btn` beating `.bar>.u3`). Specificity, not source
+ * order: a modifier that depends on where it sits in the file is one the next
+ * edit breaks. */
+.btn.btn-icon {
+    flex: 0 0 auto;
+    width: var(--control-h, 44px);
+    height: var(--control-h, 44px);
+    padding: 0;
+    font-size: var(--text-md);
+    font-variant-numeric: tabular-nums;
+}
+
+/* A GLYPH IS NEVER SHRUNK BY ITS CONTAINER. Every button here is a flex
+   container, and a flex item's default `min-width: auto` does not protect an
+   <svg> the way it protects text - so a container that is one pixel too narrow
+   silently paints nothing at all rather than overflowing visibly. */
+.btn .ic, .icon-btn .ic, .meme-fav .ic, .meme-play .ic { flex: 0 0 auto; }
+
+.meme-card {
+    position: relative;
+}
+
+.meme-card-media {
+    position: relative;
+}
+/* Only a clip takes a tap on its picture now (#116): it plays and stops.
+   A still does nothing, and its details are the info button on the bar. */
+.meme-card-media[onclick] { cursor: pointer; }
+
+/* The delete control. It is over the picture rather than under it because the
+ * card is the only thing on screen at one-across on a phone, and a button in
+ * the info strip pushes the next meme off the fold. 44px, like every other
+ * control. */
+/* Quiet by default. It was a solid dark circle on every card, and on a feed
+   at one-across it was the second thing your eye went to after the picture -
+   a destructive control competing with the content it destroys.
+   The BOX stays 44px, because the tap-target floor is not negotiable; what
+   shrinks is the ink. */
+.meme-del {
+    position: absolute;
+    top: var(--space-1);
+    right: var(--space-1);
+    width: var(--control-h, 44px);
+    height: var(--control-h, 44px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    color: #fff;
+    background: transparent;
+    opacity: .45;
+    transition: opacity .15s, background-color .15s;
+}
+
+.meme-del .ic {
+    /* A bin, not an ✕. An ✕ means "close" everywhere else in this app, and one
+       glyph carrying two meanings is how a delete gets pressed by accident
+       (hmkit ui/icons.js). The disc is only under the glyph, so it reads as a
+       shadow rather than as a button. */
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .45);
+    padding: 5px;
+    box-sizing: content-box;
+}
+
+.meme-del:hover, .meme-del:focus-visible { opacity: 1; }
+.meme-del:hover .ic { background: var(--danger); }
+
+/* Where there IS a pointer, keep it out of the way until the card is under it.
+   Not on touch: there is no hover there, so hiding it would hide it forever. */
+@media (hover: hover) and (pointer: fine) {
+    .meme-del { opacity: 0; }
+    .meme-card:hover .meme-del,
+    .meme-card:focus-within .meme-del { opacity: .8; }
+}
+
+.meme-badge {
+    position: absolute;
+    left: var(--space-2);
+    top: var(--space-2);
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-sm, 4px);
+    font-size: var(--text-xs);
+    color: #fff;
+    background: var(--warning);
+}
+
+.is-hidden-meme img { opacity: .55; }
+
+/* -- admin bulk list -- */
+.bulk-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    margin-bottom: var(--space-3);
+}
+
+.bulk-count { font-size: var(--text-sm); color: var(--text-muted); }
+
+.row-system { opacity: .75; }
+
+.sep { border: 0; border-top: 1px solid var(--border); margin: var(--space-4) 0; }
+.stack { display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; }
+
+.meme-card {
+    background-color: var(--bg-raised);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    transition: transform 0.2s;
+}
+
+.meme-card:hover {
+    transform: translateY(-2px);
+}
+
+.meme-card img {
+    width: 100%;
+    display: block;
+    background-color: var(--bg-sunken);
+}
+
+.meme-info {
+    padding: 1rem;
+}
+
+.meme-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.tag {
+    background-color: var(--bg-sunken);
+    color: var(--text-muted);
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+}
+
+.upload-form {
+    background-color: var(--bg-raised);
+    padding: 2rem;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.upload-form h2 {
+    margin-bottom: 1rem;
+}
+
+.form-group {
+    margin-bottom: 1rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: bold;
+}
+
+.form-group input,
+.form-group textarea {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 1rem;
+}
+
+.form-group input[type="file"] {
+    padding: 0.5rem;
+}
+
+/* A FILE PICKER IS AS WIDE AS THE BROWSER DECIDES, and that is wider than a
+   phone (hmedia#105: "wherever we have choose file field, it gets beyond the
+   border to the right"). "Choose file / no file selected" is drawn by the
+   engine, not by this stylesheet: measured at 353px in both Chromium and
+   WebKit, inside a `.foldbody` that is 308px on a 390px screen - 77px out
+   past the panel's edge.
+
+   Both halves are needed for two different layouts. In `.bulk-bar` it is a
+   FLEX ITEM, where the default `min-width: auto` forbids shrinking below that
+   intrinsic width - the fourth time `min-width: 0` has been the fix here. In
+   `.form-group` it is a block child, which cannot shrink either but can be
+   capped, so `max-width: 100%` is what bites there.
+
+   Bare `input[type="file"]` at (0,1,1) is deliberately LESS specific than
+   `.upload-form input[type="file"]` at (0,2,1), which hides the upload zone's
+   own input - correct by specificity rather than by sitting earlier in the
+   file, because a rule that is right because of where it sits is one the next
+   edit breaks. */
+input[type="file"] {
+    max-width: 100%;
+    min-width: 0;
+}
+
+/* 44px is the iOS minimum tap target and is not negotiable on touch - these
+   were 34px, which is a control people miss and then press again. --control-h
+   carries the number so it cannot be re-derived differently in three places. */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--control-h);
+    padding: 0 var(--space-5);
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: var(--text-md);
+    background: var(--bg-sunken);
+    color: var(--text);
+    transition: background-color var(--transition);
+}
+
+.btn-primary {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+}
+
+.btn-primary:hover {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+}
+
+/* A smaller LABEL, never a smaller target. The cell is a touch unit; this
+   rule used to set padding only and produced a 30.8px button. */
+.btn-sm {
+    min-height: var(--control-h);
+    padding: 0 var(--space-4);
+    font-size: var(--text-sm);
+}
+
+.nav-btn-admin {
+    background: var(--tint-c);
+    color: var(--tone-c);
+    border-color: var(--tone-c);
+}
+
+.nav-btn-admin:hover {
+    background: var(--tone-c);
+    color: var(--bg-raised);
+}
+
+.admin-section {
+    margin-top: 1.5rem;
+}
+
+.admin-section h3 {
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--bg-hover);
+}
+
+/* Add user form */
+.form-row {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+.form-row .form-group {
+    flex: 1;
+    min-width: 150px;
+    margin-bottom: 0;
+}
+
+.form-row .form-group-btn {
+    flex: 0;
+}
+
+.admin-note {
+    margin-top: 1rem;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
+/* Meme detail */
+.meme-detail {
+    background: var(--bg-raised);
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    padding: 1.5rem;
+}
+
+.meme-detail-content {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.meme-detail-img {
+    max-width: 100%;
+    display: block;
+    border-radius: 4px;
+    height: auto;
+}
+
+.meme-detail-error {
+    background: var(--bg-sunken);
+    padding: 3rem;
+    text-align: center;
+    color: var(--text-faint);
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.meme-detail-info h2 {
+    margin-bottom: 1rem;
+}
+
+.meme-detail-info p {
+    margin-bottom: 0.5rem;
+}
+
+@media (min-width: 768px) {
+    .meme-detail-content {
+        flex-direction: row;
+    }
+    
+    .meme-detail-img {
+        flex: 1;
+        max-width: 65%;
+        object-fit: contain;
+    }
+    
+    .meme-detail-info {
+        flex: 0 0 30%;
+    }
+}
+
+.loading {
+    text-align: center;
+    padding: 2rem;
+    color: var(--text-muted);
+}
+
+#timeline-loader {
+    padding: 1rem;
+    font-size: 0.875rem;
+}
+
+/* The flash lives outside #main-content (see index.html) and is therefore
+   fixed to the viewport rather than in the flow of a view that may be
+   scrolled or replaced under it. Both fills are TOKEN PAIRS - a tint for the
+   ground and its own ink - because a `color` set against an inherited
+   background is exactly how a panel ends up unreadable in one theme. */
+.flash {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+
+    /* `top` IS SET IN JS, from the header's measured rectangle. It used to be
+       `calc(var(--space-4) + 56px)` - a guessed header height - and the header
+       WRAPS: on a 390px phone it is 243px tall, so the message sat entirely
+       behind it. With `z-index: 60` against the header's 100 it was behind it
+       in the stacking order too, so nothing showed even where they overlapped.
+       Measured: flash top 72px, header bottom 243px, elementFromPoint at the
+       flash's centre returning `BUTTON.nav-btn`.
+
+       That is why "change passphrase" appeared to do nothing: the request
+       returned 200, the element had the right text and was not `.hidden` - it
+       was simply painted underneath the header. Do not put a number back here.
+
+       110, above the header's 100: a message that is only visible where it does
+       not overlap is a message you cannot rely on. */
+    z-index: 110;
+
+    /* An explicit width, because a fixed element shrink-wraps its content -
+       this rendered 195px wide and 146px tall, a column of words rather than a
+       bar. */
+    width: min(560px, calc(100vw - 2 * var(--space-4)));
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md, 8px);
+    border: 1px solid var(--border);
+    font-size: var(--text-md);
+    line-height: 1.4;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+    background-color: var(--bg-raised);
+    color: var(--text);
+    box-sizing: border-box;
+}
+
+.flash.success {
+    background-color: var(--tint-d);
+    color: var(--success);
+    border-color: var(--success);
+    margin-bottom: 0;
+}
+
+.flash.error {
+    background-color: var(--bg-raised);
+    color: var(--danger);
+    border-color: var(--danger);
+    margin-bottom: 0;
+}
+
+.error {
+    background-color: var(--bg-sunken);
+    color: var(--danger);
+    padding: 1rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+}
+
+.success {
+    background-color: var(--tint-d);
+    color: var(--success);
+    padding: 1rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+}
+
+code {
+    background-color: var(--bg);
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+    font-size: 0.85em;
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+    /* ONE ROW, at every width. This block used to say
+       `flex-direction: column`, which stacked the three zones and made the
+       header 243px tall on a 390px phone - a quarter of the screen, before any
+       content. That is also what hid every flash message behind it, since the
+       stylesheet elsewhere had written 56px down as the header's height.
+
+       It fits now because the labels became glyphs: seven wrapping word
+       buttons plus a username and a Logout are two view icons, two action
+       icons and an account button. Reducing what is in a bar is what makes it
+       fit, not making the bar cleverer. */
+    .header {
+        padding: 0.5rem 0.75rem;
+        gap: 0.25rem 0.5rem;
+    }
+
+    /* The HMC button joined this row (hmkit 5.24.0): up to seven 44px
+       buttons on a 375px phone, so the left group packs as tight as the
+       right one instead of 12px apart. */
+    .header-left { gap: var(--space-1); }
+
+    
+    /* NO grid-template-columns here.
+     *
+     * This block used to re-specify it at the same specificity and later in
+     * the file, so on a phone it WON over the `repeat(var(--cols), ...)` rule
+     * and the size button did nothing at all - the one width where the button
+     * matters most. Measured: 2 columns before the click, 2 after.
+     *
+     * What is responsive is the DEFAULT (app.gridSizes() offers 1 or 2 on a
+     * phone, 3 or 6 above 700px), not the control. A media query that fixes a
+     * property the user is given a button for is a button that lies. */
+    
+}
+
+/* NOTE: the random view's WIDTH is set once, further down, beside the rule
+   that lays it out. There used to be a `max-width: 33.333vw` here saying
+   "1/3 width on desktop" - the right intention, written 450 lines before a
+   second `.random-view` rule that set `max-width: 720px` at equal
+   specificity. Later wins, so the 1/3 rule never applied once in its life and
+   the view has been 720px the whole time. Third one of these: the same fault
+   emptied the favourites button and the column-count button in 2.7.0. A rule
+   that is correct only because of where it sits in the file is one the next
+   edit breaks. */
+
+.random-view .meme-card img {
+    cursor: pointer;
+}
+
+/* Pattern tags */
+/* Upload progress */
+.upload-file-item {
+    border: 1px solid var(--bg-sunken);
+    border-radius: 6px;
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    background: var(--bg-raised);
+}
+
+.upload-file-info {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.4rem;
+}
+
+.upload-file-name {
+    font-weight: bold;
+    font-size: 0.85rem;
+    word-break: break-all;
+    flex: 1;
+}
+
+.upload-file-size {
+    color: var(--text-faint);
+    font-size: 0.75rem;
+}
+
+.upload-file-status {
+    font-size: 0.75rem;
+    font-weight: bold;
+}
+
+.upload-file-status.uploading { color: var(--accent); }
+.upload-file-status.done { color: var(--success); }
+.upload-file-status.error { color: var(--danger); }
+
+.progress-bar {
+    width: 100%;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    width: 0%;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 3px;
+    transition: width 0.2s ease;
+}
+
+/* Settings page extras */
+.settings-page select {
+    padding: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 1rem;
+}
+
+/* Form group button alignment */
+.form-group-btn { margin-top: 1.4rem; }
+
+/* Mobile responsive additions */
+@media (max-width: 768px) {
+    /* `.random-view` used to be widened back to 100% here. It did nothing:
+       this block sits 300 lines ABOVE the rule that sets the desktop width,
+       and a media query carries no extra specificity - so the later rule won
+       at every width, phone included. The width is now stated once, in a
+       min-width query beside the layout, where the two cannot fight. */
+    .form-row { flex-direction: column; }
+    .form-row .form-group { min-width: 100%; }
+}
+
+/* ==========================================================================
+   Connection light (hmkit design/webapp.md §6)
+   ==========================================================================
+   The module (vendor/netdot.js) builds its own glyph and vendor/netdot.css
+   colours it. PLACEMENT IS OURS and is deliberately the only thing set here -
+   a vendored copy that grows a `position` has been edited.
+
+   Bottom-right, above the safe area. It sits over the meme grid rather than
+   over a control, and the grid is the one thing here that can afford 18px. */
+.netdot {
+    position: fixed;
+    right: calc(var(--space-4) + var(--safe-r));
+    bottom: calc(var(--space-4) + var(--safe-b));
+    z-index: 50;
+    padding: var(--space-2);
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: var(--shadow-1);
+}
+
+/* ==========================================================================
+   Theme control (PRQ-2.13)
+   ========================================================================== */
+.theme-toggle {
+    display: inline-flex;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--bg-raised);
+}
+
+.theme-toggle button {
+    min-height: var(--control-h);
+    padding: 0 var(--space-3);
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: var(--text-sm);
+}
+
+.theme-toggle button + button { border-left: 1px solid var(--border); }
+
+/* Accent INK on the accent fill, never white: white on this accent is 3.2:1
+   and is the one combination the token file forbids outright. */
+.theme-toggle button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+}
+
+/* ==========================================================================
+   Offline cache control (SRQ-2.7.3)
+   ========================================================================== */
+.cache-control { display: grid; gap: var(--space-3); }
+
+.cache-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.cache-row label { display: flex; align-items: center; gap: var(--space-2); }
+
+.cache-row input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    min-height: 0;
+    accent-color: var(--accent);
+}
+
+.cache-usage {
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* A quota with no readout is a quota nobody can act on. */
+.cache-meter {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--bg-sunken);
+    overflow: hidden;
+}
+
+.cache-meter > span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width var(--transition);
+}
+
+/* ==========================================================================
+   AI provenance (SRQ-2.11.4)
+   ==========================================================================
+   A border and a tint, never a filled block - a filled block fights the accent
+   and turns the page into a paint chart. The three sources are visibly
+   different because the whole point is that a reader can tell them apart. */
+.ai-source {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    border: 1px solid currentColor;
+}
+
+.ai-source[data-source="own_db"]         { color: var(--tone-d); background: var(--tint-d); }
+.ai-source[data-source="internet"]       { color: var(--tone-a); background: var(--tint-a); }
+.ai-source[data-source="no_answer"]{ color: var(--tone-e); background: var(--tint-e); }
+
+/* ==========================================================================
+   Back link (hmkit design/webapp.md §7)
+   ==========================================================================
+   A real <a href>, never history.back(): it must work with JavaScript off and
+   from a shared URL where there is no history to go back through. */
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--control-h);
+    color: var(--accent-text);
+    text-decoration: none;
+    font-size: var(--text-md);
+}
+
+.back-link:hover { text-decoration: underline; }
+
+/* Grouped upload failures. Ninety identical "File type not allowed" lines is
+   a wall nobody reads; the count plus the reason is the sentence that tells
+   you what happened. */
+.upload-errors {
+    margin: var(--space-2) 0 0 var(--space-4);
+    display: grid;
+    gap: var(--space-2);
+}
+
+.upload-errors li { line-height: 1.4; }
+
+/* ==========================================================================
+   The header, in three zones (hmkit blocks/ui.md, "Where they go")
+   ========================================================================== */
+
+/* An icon button is ONE CELL - a whole tap-target square, like every other
+   control in this app. The glyph is 20px inside 44px, which is the Material
+   proportion; drawing it bigger to "fill" the button makes a row of icons feel
+   crowded and drawing it smaller makes them look broken. */
+.icon-btn {
+    width: var(--control-h, 44px);
+    height: var(--control-h, 44px);
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+}
+
+.icon-btn .ic { display: block; }
+
+.viewicons {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+}
+
+/* WHICH VIEW YOU ARE IN, as a tinted pill rather than a tinted glyph.
+   Every icon here is `currentColor`, so recolouring the glyph makes the active
+   one look like a different icon rather than the same one in another state -
+   the "two controls that differ only in tint are one control" rule, read the
+   other way round. */
+.viewicons .nav-btn.on {
+    background: var(--accent-quiet);
+    color: var(--accent-text);
+}
+
+/* THE MARK. A picture, not a `currentColor` glyph, so the tinted pill that
+   marks the active view cannot show through it and cannot recolour it - it
+   gets a ring instead, which is the same "same control, another state" idea
+   drawn a way that works on artwork. 26px inside the 44px box, a shade larger
+   than the 20px glyphs beside it because the drawing carries its own margin
+   and matching their ink size would leave it looking shrunken. */
+.viewicons .nav-btn.mark {
+    background: transparent;
+    border-color: transparent;
+}
+
+.viewicons .nav-btn.mark img {
+    display: block;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+}
+
+.viewicons .nav-btn.mark.on {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: auto;
+}
+
+/* The account button is the LAST thing and must not move when the two action
+   buttons beside it appear and disappear with the view. `margin-left` on the
+   wrapper pins it to the edge; without it the whole group slid sideways every
+   time you left the timeline. */
+.account-wrap {
+    position: relative;
+    margin-left: var(--space-2);
+}
+
+.account-menu {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    right: 0;
+    z-index: 120;
+    min-width: 200px;
+    padding: var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md, 8px);
+    background: var(--bg-raised);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+}
+
+.account-who {
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: var(--space-2);
+    /* A long username must not widen the menu off the screen. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.account-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: var(--control-h, 44px);
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm, 4px);
+    background: transparent;
+    color: var(--text);
+    font-size: var(--text-md);
+    text-align: left;
+    cursor: pointer;
+}
+
+.account-item:hover { background: var(--bg-hover); }
+.account-item .ic { flex: 0 0 auto; color: var(--text-muted); }
+
+/* The random view: ONE meme, so give it the room. It was rendering at the
+   width of a grid cell on a 1280px screen - a small card adrift in an empty
+   page, when the whole point of the view is that this is the only thing on it. */
+.random-view {
+    /* A THIRD OF THE WIDTH ON DESKTOP. 720px was a fixed ceiling that ignored
+       the screen: on a 1280px laptop it filled well over half the page and on
+       a 2560px monitor it was a stamp. A third scales with the window and is
+       what the dead rule above always meant.
+       `min()` keeps it sane at the ends - never wider than 720px, because
+       past that a meme is being magnified rather than shown, and never
+       narrower than 380px, or a 1024px laptop gets a 341px column that is
+       smaller than the phone layout it is supposed to be roomier than. */
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+
+    /* HOW MUCH HEIGHT THE PICTURE MAY TAKE. Composed from what is actually on
+       the screen rather than guessed, and every term is something else that
+       is drawn:
+         --header-h   the top bar, MEASURED (it wraps on a phone; the
+                      stylesheet once guessed 56 where it was 243)
+         --control-h  the pinned button at the bottom
+         --space-5    its offset from the edge
+         --safe-b     the home indicator
+         --space-4    the gap between the picture and the strip under it
+         5.5rem       the info strip itself: two lines and its padding
+       Verified by measuring the rendered card against the viewport, not by
+       trusting this sum - see tools/ui_check.py. */
+    --media-fit: calc(100dvh
+                      - var(--header-h, 64px)
+                      - var(--control-h, 44px)
+                      - var(--space-5)
+                      - var(--safe-b, 0px)
+                      - var(--space-4)
+                      - 5.5rem);
+}
+
+/* A THIRD OF THE WIDTH, AND ONLY ON DESKTOP.
+ *
+ * A min-width query rather than a bare rule plus a max-width override
+ * elsewhere: conditions that do not overlap cannot be decided by source
+ * order, which is what went wrong with both of the rules this replaces. On a
+ * phone the view stays full width, which is the default and needs no rule.
+ *
+ * `min()`/`max()` keep it sane at the ends - never wider than 720px, past
+ * which a meme is being magnified rather than shown, and never narrower than
+ * 380px, or a 1024px laptop gets a 341px column narrower than the phone
+ * layout it is meant to be roomier than. */
+@media (min-width: 769px) {
+    .random-view {
+        max-width: min(720px, max(380px, 33.333vw));
+    }
+}
+
+/* THE PICTURE ALWAYS FITS, and it may be smaller than the screen.
+ *
+ * Reported as "meme shall always fit, even be less than a screen while on
+ * desktop": a tall meme ran past the bottom of the window, so the one view
+ * whose entire job is showing you one picture made you scroll to see it.
+ *
+ * `width: auto` with a max on both axes, rather than `width: 100%` with
+ * `object-fit`, so the CARD hugs the picture instead of letterboxing it
+ * against a background - a 9:16 meme in a 1/3-width column would otherwise
+ * have been a thin picture in a tall grey box.
+ *
+ * Applies to the two views that show ONE meme. The timeline is a grid and its
+ * cards are meant to be scrolled past. */
+.random-view .meme-card img,
+.random-view .meme-card video,
+.meme-detail .meme-card img,
+.meme-detail .meme-card video {
+    width: auto;
+    max-width: 100%;
+    max-height: var(--media-fit, 60vh);
+    margin-inline: auto;
+}
+
+/* A CLIP CANNOT HUG ITSELF. `width: auto` is the picture's own width, and a
+ * <video> has none until its metadata arrives: it measures as its poster,
+ * which is the 200px thumbnail. iOS fetches no metadata before a tap, so every
+ * clip sat at thumbnail size "until it's opened" (hmedia#133). The width is
+ * computed instead, from the stored shape: as wide as the fit height allows,
+ * never wider than the card. Without a stored shape, the full width. */
+.random-view .meme-card video,
+.meme-detail .meme-card video {
+    width: min(100%, calc(var(--media-fit, 60vh) * (var(--nat-ratio, 100))));
+    aspect-ratio: var(--nat-ratio, auto);
+}
+
+/* The detail view has a back link and no pinned button, so its budget differs
+   - stated here rather than inherited, because a shared number that is right
+   for one screen and approximately right for the other is how two views drift
+   apart. */
+.meme-detail {
+    --media-fit: calc(100dvh - var(--header-h, 64px) - var(--safe-b, 0px) - 11rem);
+}
+/* NOTE: a second `.random-view` rule below adds the bottom padding that keeps
+   the pinned button off the picture. Kept separate and next to the button it
+   is about, rather than merged here, because the two exist for different
+   reasons and the padding is meaningless without the button. */
+
+.random-view .meme-card { width: 100%; }
+
+/* PINNED TO THE BOTTOM, always the same place.
+ *
+ * It used to sit under the meme, so it moved with every picture: a tall meme
+ * put it off the screen and a short one put it halfway up. The whole gesture
+ * on this screen is "next, next, next", and a button you have to LOOK FOR
+ * between taps is the one thing that gesture cannot afford.
+ *
+ * `fixed`, not `sticky` - sticky is still in the flow, so it only stops
+ * moving once you have scrolled to it, which on a short meme is never.
+ *
+ * Above the iOS home indicator (`--safe-b`), and above the connection light's
+ * z-index so it cannot be tapped through. `.random-view` gets matching bottom
+ * padding, or a tall meme's last inch is permanently under the button. */
+.random-nav {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(var(--space-4) + var(--safe-b, 0px));
+    z-index: 60;
+    /* 1fr AUTO 1fr on a fixed width: the middle column is the dice and the
+     * two sides are equal whatever they hold, so adding RU/EN to the left
+     * (hmedia#132) does not push the dice off centre. */
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    width: min(calc(100vw - 2 * var(--space-4)), 420px);
+    align-items: center;
+    gap: var(--space-3);
+    /* The strip between the two buttons is not a control: a tap there reaches
+     * the picture underneath instead of dying on an invisible box. */
+    pointer-events: none;
+}
+
+/* Glyphs, not words (operator, hmedia#121). The buttons are CENTRED AS A
+ * GROUP - 👈, 🎲, and since #126 the heart filter on the right, which puts the
+ * dice dead centre - so each lands in the same place for every picture,
+ * which is the whole reason the bar is fixed at all. Previous is the smaller
+ * of the two because the gesture here is next, next, next - back is the
+ * exception. The words stay as `aria-label` and `title`; an emoji alone is
+ * read aloud as "backhand index pointing left". */
+.random-side { display: flex; align-items: center; gap: var(--space-3); }
+.random-side-left { justify-content: flex-end; }
+.random-side-right { justify-content: flex-start; }
+.random-nav .btn-round {
+    pointer-events: auto;
+    width: var(--control-h, 44px);
+    height: var(--control-h, 44px);
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    line-height: 1;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .22);
+}
+.random-nav .btn-another {
+    width: 56px;
+    height: 56px;
+    font-size: 1.6rem;
+}
+
+.random-view {
+    /* Clear the buttons: the 56px dice, its offset, and the safe area. */
+    padding-bottom: calc(56px + var(--space-5) + var(--safe-b, 0px));
+}
+
+/* ==========================================================================
+   Tables that do not take the page with them
+   ========================================================================== */
+
+/* A row action is a glyph in a cell that is still a real tap target. It is
+   smaller than the 44px floor ONLY because a table row on a desktop is a
+   pointer surface; below 700px, where the finger is, it goes back to 44. */
+.btn-icon-sm {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-icon-sm.danger { color: var(--danger); }
+.btn-icon-sm.danger:hover { background: var(--danger); color: var(--accent-ink); }
+
+@media (max-width: 700px) {
+
+    .btn-icon-sm {
+        width: var(--control-h, 44px);
+        height: var(--control-h, 44px);
+    }
+
+}
+
+.dot-absent { color: var(--danger); background: transparent; }
+.dot-ready  { color: var(--warning);
+              /* Half, drawn with a gradient rather than a second element: one
+                 box, and it stays a circle at any size. */
+              background: linear-gradient(to right,
+                          currentColor 0 50%, transparent 50% 100%); }
+.dot-live   { color: var(--success); background: currentColor; }
+
+/* A result found by what the picture LOOKS LIKE, not by the words on it.
+   Its own tint, because it is a different kind of answer from a text match and
+   the reader should be able to tell at a glance which they are looking at. */
+.tag-picture {
+    background: var(--tint-c);
+    color: var(--tone-c);
+}
+
+/* A job in flight. `warn` rather than a third colour: it is the same "not
+   settled yet" the rest of this app already means by amber, and inventing a
+   colour per state is how a status column stops being readable. */
+.status-warn {
+    background: var(--tint-b);
+    color: var(--tone-b);
+}
+
+/* --- reports and identity (1.5.0) ----------------------------------------- */
+
+/* The id and the filename, on the detail view. Muted and monospace: it is a
+   thing to COPY, not a thing to read - somebody quoting it in an email needs
+   to be able to tell an l from a 1, which is the entire argument for monospace
+   and the reason the app's own name is set in it too. */
+.meme-ident {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+    flex-wrap: wrap;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+.meme-ident code {
+    font-family: var(--font-mono);
+    color: var(--text);
+}
+.meme-ident span { word-break: break-all; }
+
+.report-form { margin-top: var(--space-3); }
+.report-form label {
+    display: block;
+    margin-bottom: var(--space-2);
+    font-weight: 600;
+}
+.report-form textarea {
+    width: 100%;
+    /* 16px, like every other field in this app: below it iOS Safari zooms on
+       focus and does not zoom back, which on a report form means somebody
+       finishes typing into a page they can no longer see whole. */
+    font-size: 16px;
+    font-family: inherit;
+    padding: var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+    color: var(--text);
+}
+
+.report-body { white-space: pre-wrap; max-width: 60ch; }
+
+/* --- provenance: MoM (1.6.0) ----------------------------------------------
+   Bottom right, in the danger colour the delete button wears - the two are the
+   only marks on a picture and putting them in one palette says they are the
+   same KIND of thing: something the app is telling you about this card, rather
+   than part of the meme. Opposite corners, so neither can be mistaken for the
+   other and neither is ever under the other's thumb.
+
+   Only on `archive`. A badge on every card is wallpaper: what is worth
+   pointing out is the batch that arrived in a heap, not the ones somebody
+   chose one at a time or posted in the channel. */
+.meme-mom {
+    position: absolute;
+    right: var(--space-1);
+    bottom: var(--space-1);
+    background: var(--danger);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    line-height: 1;
+    padding: 4px 6px;
+    border-radius: var(--radius);
+    /* It labels the picture; it is not a control. Without this it eats taps
+       aimed at the card underneath, in the corner a right-handed thumb lands
+       in first. */
+    pointer-events: none;
+}
+
+/* The import's year field. Narrow, because it holds four characters and a box
+   sized for a filename invites somebody to type one. 16px like every other
+   input here: below it iOS zooms on focus and does not zoom back. */
+.year-input {
+    width: 7ch;
+    font-size: 16px;
+    min-height: var(--control-h, 44px);
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+    color: var(--text);
+}
+
+/* Year / month / day, side by side. `flex` rather than three block inputs:
+   they are one field in three parts and a stacked column reads as three
+   unrelated questions. */
+.date-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+
+/* --- the meme creator (1.8.0) --------------------------------------------
+   Two sources SIDE BY SIDE, because neither is primary: "I want the Drake one"
+   and "I already have the picture" are different situations, and putting one
+   above the other says one is the normal way. They stack on a phone, where
+   side by side would be two half-width columns of nothing. */
+.create-sources {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+}
+@media (min-width: 800px) { .create-sources { grid-template-columns: 1fr 1fr; } }
+/* FRAMED. Without a border these two sat on the page background exactly like
+   the editor below them, so "Find a background" read as part of the same
+   surface as the canvas and its controls - three things merging into one. A
+   box is the cheapest way to say "this is a separate thing you can ignore once
+   you have chosen". */
+.create-source {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+    padding: var(--space-3);
+}
+.create-source h4 { margin: 0 0 var(--space-2); }
+
+.bg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+.bg-thumb, .bg-swatch {
+    /* A whole tap-target square, like every other control in this app: these
+       are picked with a thumb on a phone. */
+    min-width: var(--control-h, 44px);
+    height: 72px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-sunken);
+    cursor: pointer;
+    overflow: hidden;
+}
+.bg-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bg-thumb:hover, .bg-swatch:hover,
+.bg-thumb:focus-visible, .bg-swatch:focus-visible { border-color: var(--accent); }
+
+.create-editor {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+    align-items: start;
+}
+@media (min-width: 800px) { .create-editor { grid-template-columns: 2fr 1fr; } }
+
+#meme-canvas {
+    /* The canvas has a fixed pixel size so the SAVED image is a known
+       resolution; this only scales how it is shown. Without max-width a
+       tall background pushes the page sideways on a phone. */
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-sunken);
+}
+.create-fields input[type="text"] { font-size: 16px; }
+
+/* --- the caption rows (1.9.0) ---------------------------------------------
+   One row per line of text: the words, then the two sliders that decide how
+   they look, then the way to remove it. Size and colour are the SAME control
+   because they are the same kind of decision - a native colour input opens an
+   OS picker with an eyedropper and a hex field, which is a great deal of
+   machinery for choosing between white and yellow. */
+.cap-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-2);
+    align-items: end;
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--border);
+}
+.cap-row .form-group { grid-column: 1 / -1; margin: 0; }
+.cap-row input[type="text"] { width: 100%; font-size: 16px; }
+
+.cap-sliders { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; }
+.cap-slider { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-sm); }
+.cap-slider input[type="range"] { width: 96px; }
+
+/* The chosen colour, shown. A slider whose position is the only clue to what
+   it selected is one you move and then look at the canvas to understand. */
+.cap-swatch {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    display: inline-block;
+}
+
+/* The canvas is now taller than the picture - it carries a strip underneath a
+   caption can be dragged onto - so it needs a height ceiling as well as a
+   width one, or a tall background pushes the controls off the screen.
+   `touch-action: none` is load-bearing: without it a drag on a phone scrolls
+   the page instead of moving the text. */
+#meme-canvas {
+    max-height: 70vh;
+    touch-action: none;
+    cursor: grab;
+}
+
+/* ON A PHONE THE PICTURE STAYS PUT while you edit the lines under it.
+   Found by a harness rather than by looking: after adding a third line the
+   canvas had scrolled 369px above the viewport with 57 of its 426 pixels
+   showing, so the thing you are editing was off-screen and dragging a caption
+   meant scrolling back up first. One column is the only layout where the
+   fields are BELOW the canvas; from 800px they are beside it and there is
+   nothing to stick to. */
+@media (max-width: 799px) {
+    #meme-canvas {
+        position: sticky;
+        /* BELOW the header, not under it. The header is sticky and WRAPS -
+           243px on a phone where the stylesheet once guessed 56 - so this
+           cannot be a constant. `--header-h` is measured by
+           app.measureHeader() on load, on resize and when this view opens.
+           The fallback is only for the instant before the first measurement. */
+        top: calc(var(--header-h, 64px) + var(--space-2));
+        z-index: 1;
+        max-height: 50vh;
+        background: var(--bg-raised);
+    }
+}
+
+/* The licence, on the thumbnail. Small and quiet: it is a fact about the
+   picture, not a warning - but a chooser that knows the licence and does not
+   show it has made the decision on somebody's behalf. */
+.bg-thumb { position: relative; }
+.bg-lic {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, .55);
+    color: #fff;
+    font-size: 9px;
+    line-height: 1.4;
+    text-align: center;
+    pointer-events: none;
+}
+
+/* --- "there is a newer version" (1.10.0) ---------------------------------
+   At the BOTTOM, and above the safe-area inset. The top is where the sticky
+   header lives and where a flash appears; a banner that outlives both would be
+   competing with them for the same strip. It blocks nothing and waits: an app
+   that reloads itself throws away whatever was being typed. */
+.update-banner {
+    position: fixed;
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3));
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+    color: var(--text);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);
+}
+
+/* A template this household added. `.bg-mine` is a <span>, not a <button>,
+   because it CONTAINS a button - a remove control nested inside a button is
+   invalid markup and the browsers disagree about which one a tap reaches. */
+.bg-mine { display: block; position: relative; padding: 0; }
+.bg-mine img { cursor: pointer; }
+.bg-del {
+    position: absolute;
+    top: 2px; right: 2px;
+    width: 22px; height: 22px;
+    line-height: 1;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .55);
+    color: #fff;
+    cursor: pointer;
+}
+
+/* --- the curated section -------------------------------------------------
+   A component lived here - a 120px cropped thumbnail in a grid beside its
+   words - and was deleted in 2.5.0 rather than left dormant, because a
+   superseded component whose rules are still in the stylesheet is one the
+   next person cleans up back into use. The section itself went in 5.3.0. */
+
+/* ================================================================== 2.4.0 */
+
+/* ---- video ---------------------------------------------------------- */
+
+/* A video in the grid is its poster plus this. The disc is under the glyph
+   only, so it reads as a control on the picture rather than a panel over it -
+   the same treatment as the delete button, for the same reason. */
+.meme-play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* THE DISC SCALES WITH THE CARD (2026-11-14). A fixed 56px disc on a
+       phone's five-column grid covered most of a 78px card: a month of clips
+       read as a wall of play buttons with no picture. A third of the card,
+       never more than 56px; the tap floor is kept by ::after, not by size. */
+    width: clamp(24px, 32%, 56px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    color: #fff;
+    background: rgba(0, 0, 0, .45);
+    /* IT TAKES THE TAP. It was `pointer-events: none`, which made the one
+       control that looks like it starts the video the one thing that could
+       not - every tap went through it to the card, which opens the details
+       view. */
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+}
+.meme-play .ic { width: 55%; height: 55%; }
+.meme-play::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+}
+.meme-play:hover, .meme-play:focus-visible { background: rgba(0, 0, 0, .7); }
+.meme-card-media.is-playing { cursor: pointer; }
+/* Playing, the badge and the length step aside; paused, the badge is back so
+   a stopped clip still reads as a clip. */
+.meme-card-media.is-playing:not(.is-paused) .meme-play,
+.meme-card-media.is-playing .meme-dur { display: none; }
+.meme-card-media video { width: 100%; height: auto; display: block; background: #000;
+    /* the clip's own shape before its metadata loads (hmedia#133) */
+    aspect-ratio: var(--nat-ratio, auto); }
+
+/* The poster is a 200px thumbnail standing in for a full-width picture, so it
+   is scaled up and would otherwise be drawn at its own size in the middle of
+   an empty card. `object-fit: cover` crops rather than stretches; the still is
+   already the frame the video opens on, so the crop is of the meme itself. */
+.meme-poster {
+    width: 100%;
+    display: block;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background-color: var(--bg-sunken);
+}
+
+video.meme-detail-img {
+    width: 100%;
+    display: block;
+    background: #000;
+}
+
+/* ---- the upload dropzone --------------------------------------------- */
+
+.dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-5) var(--space-3);
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+    color: var(--text-muted);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+}
+
+.dropzone:hover, .dropzone:focus-within { border-color: var(--accent); }
+.dropzone.over { border-color: var(--accent); background: var(--accent-quiet); }
+
+.dropzone-main { color: var(--text); font-size: var(--text-md); }
+.dropzone-hint { font-size: var(--text-sm); }
+
+/* The input is reached through the label, so it is not drawn - but it must
+   stay focusable and it must not swallow taps. `position: absolute` lifts a
+   visually-hidden input into the positioned paint layer, where it covers what
+   follows and eats the tap: that is hmtrip's "show map opened the photo
+   picker" bug, and `pointer-events: none` is the fix. */
+.upload-form input[type="file"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* ---- editing a meme -------------------------------------------------- */
+
+.meme-edit { margin: var(--space-3) 0; }
+
+.meme-edit textarea {
+    width: 100%;
+    /* 16px exactly, like every other field: below it iOS Safari zooms on focus
+       and does not zoom back. */
+    font-size: var(--text-md);
+    font-family: inherit;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md, 8px);
+    background-color: var(--bg-raised);
+    color: var(--text);
+    box-sizing: border-box;
+}
+
+.meme-text { white-space: pre-wrap; }
+
+/* WHO WROTE THE WORDS. Quiet - it is a provenance note, not a status - but
+   present, because "tesseract read this" and "somebody decided it says this"
+   are different things to be looking at, and only one of them is worth
+   correcting. */
+.text-source {
+    display: inline-block;
+    margin-left: var(--space-2);
+    padding: 1px var(--space-2);
+    border-radius: var(--radius-sm, 4px);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    background: var(--bg-sunken);
+}
+
+/* ---- the shared card body -------------------------------------------- */
+
+/* THE PICTURE IS SHOWN WHOLE, in every view.
+ *
+ * Reported as "pictures are not shown in the full height", and it was true of
+ * two things at once: the curated section's card cropped to a 120px square,
+ * and the video poster in the timeline cropped to 4/3 with
+ * `object-fit: cover`. A meme is exactly the kind of picture where the part
+ * that gets cropped is the joke - the caption is usually at the top or the
+ * bottom, which is precisely what a centre crop removes. Nothing here crops;
+ * a card is as tall as its picture. */
+.meme-card img,
+.meme-card video {
+    width: 100%;
+    height: auto;
+    display: block;
+    background-color: var(--bg-sunken);
+}
+
+/* The video poster is a thumbnail standing in for a full-width picture, so it
+   is upscaled - but it must still be the right SHAPE. `cardMedia` states the
+   meme's own stored ratio as `--nat-ratio` on the container; this is the
+   fallback for the rows that predate those dimensions being recorded. */
+.meme-poster { aspect-ratio: var(--nat-ratio, auto); object-fit: contain; }
+
+/* THE MEDIA ASPECT POLICY IS A SKIN AXIS (styles/skins.css), and it lives
+ * here as ONE rule over the shared card rather than as a per-skin selector.
+ *
+ * Why a custom property and not a `!important` fight: `cardMedia` states the
+ * item's own shape inline, and an inline `aspect-ratio` beats any stylesheet
+ * rule at any specificity. So the inline value is a custom property instead -
+ * `--nat-ratio`, which inherits - and the cascade happens inside `var()`:
+ * a skin's `--card-media-ratio` wins because the natural shape is only the
+ * FALLBACK, with no specificity involved at all.
+ *
+ * Scoped to `.meme-grid`, which is the load-bearing half. `album` crops to a
+ * square because a contact sheet that is a contact sheet is what makes ten
+ * thousand photos scannable and a face is centred; the screens that show
+ * ONE picture must still show it whole, and they are outside this selector.
+ * `gallery` sets nothing: a centre crop removes the top and the bottom of a
+ * painting, which is most of what a painting is. */
+.meme-grid .meme-card-media img,
+.meme-grid .meme-card-media video {
+    aspect-ratio: var(--card-media-ratio, var(--nat-ratio, auto));
+    object-fit: var(--card-media-fit, fill);
+}
+
+/* The body of a card, whatever is in it. `.meme-info` used to hold nothing but
+   a tag strip and could afford to be padding-only; it now holds fields and an
+   action bar in two views. */
+.meme-info { padding: var(--space-3); }
+.meme-info .form-group { margin-bottom: var(--space-3); }
+.meme-info .form-group:last-of-type { margin-bottom: var(--space-2); }
+
+/* Every field in every view, one rule. 16px exactly: below it iOS Safari zooms
+   on focus and does not zoom back. */
+.fld {
+    width: 100%;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: var(--text-md);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md, 8px);
+    background-color: var(--bg-raised);
+    color: var(--text);
+}
+textarea.fld { min-height: calc(var(--control-h, 44px) * 1.5); resize: vertical; }
+.fld:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* Two fields on one line where the second is short - a year beside a title.
+   It collapses on a phone rather than putting a 4-character box next to a
+   40-character one at 30% width each. */
+.form-row { display: grid; grid-template-columns: 1fr; gap: var(--space-3); }
+@media (min-width: 560px) { .form-row { grid-template-columns: 3fr 1fr; } }
+
+/* The action bar of a card. Wraps, because Save/Cancel plus three optional
+   verbs does not fit a phone on one line - and what wraps is the optional
+   half, since Save and Cancel are emitted first. */
+.cardbar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+
+/* What separates saving from the things that are not saving. A gap rather than
+   a rule: a vertical line in a wrapping row lands in the middle of nothing as
+   soon as it wraps. */
+.bar-sep { flex: 1 1 var(--space-4); min-width: var(--space-3); }
+
+/* `.meme-text` is declared ONCE, further up, beside the provenance note that
+   qualifies it. It was declared twice with the same value - harmless until
+   the day the two disagree, which is the only way this kind of duplicate is
+   ever noticed. */
+
+/* THE WORDS ON THE PICTURE, SET APART (operator, hmedia#101).
+ *
+ * A well rather than a heading: the block is machine output that is usually
+ * already right, so it needs to be findable and correctable without being the
+ * thing the eye lands on. Sunken, with the inset that makes the boundary read
+ * as "this is a different kind of thing" rather than as a box somebody drew.
+ *
+ * It holds the field AND its provenance note, so "somebody decided it says
+ * this" travels with the words it is about instead of sitting under the whole
+ * screen. */
+.textwell {
+    background: var(--bg-sunken);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--space-3);
+    margin-top: var(--space-4);
+}
+
+/* The field inside loses its own margin: the well is the spacing now, and two
+   nested paddings read as a box in a box. */
+.textwell .form-group:last-child { margin-bottom: 0; }
+
+/* The detail view's own card: wider, and never cropped. */
+.card-open { max-width: 100%; }
+
+/* ---- the create view ------------------------------------------------- */
+
+/* "+ another one" belongs to NEITHER of its neighbours, and read as if it
+   belonged to both: it sat flush under the last caption's colour slider and
+   flush over the sentence explaining that captions can be dragged. Given room
+   on both sides it becomes what it is - the end of the list, and a way to make
+   the list longer. */
+#cap-add {
+    display: block;
+    margin: var(--space-4) 0;
+}
+
+.create-fields .cache-usage { margin-top: var(--space-3); }
+
+/* ---- the heart (2.6.0) ------------------------------------------------ */
+
+/* The card's corner control. It replaced the delete button, which is why it
+   inherits that geometry: 44px of box, because the tap-target floor is not
+   negotiable, with only the ink shrinking. */
+.meme-fav {
+    position: absolute;
+    top: var(--space-1);
+    right: var(--space-1);
+    width: var(--control-h, 44px);
+    height: var(--control-h, 44px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    background: transparent;
+    color: #fff;
+    /* Quiet when it is off. On a feed at one-across the card is the only thing
+       on screen, and a control at full strength competes with the picture. */
+    opacity: .5;
+    transition: opacity .15s, color .15s, transform .1s;
+}
+
+.meme-fav .ic {
+    /* The disc sits under the glyph only, so it reads as a shadow rather than
+       as a button - the same treatment the delete control had. */
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .45);
+    padding: 5px;
+    box-sizing: content-box;
+}
+
+/* A TOGGLE SHOWS WHICH WAY IT POINTS, and not by colour alone: it is full
+   strength as well as red, so it still reads as on where the difference
+   between a red heart and a white one is lost. */
+.meme-fav.on { opacity: 1; color: var(--danger); }
+.meme-fav:hover, .meme-fav:focus-visible { opacity: 1; }
+.meme-fav:active { transform: scale(.9); }
+
+/* Unlike the delete button, it does NOT hide until hover on a pointer device.
+   Whether a meme is a favourite is a fact about the meme worth seeing while
+   scrolling past it - hiding it would mean the archive looks identical whether
+   or not the family liked anything. */
+
+/* THE HEART ON THE CARD'S BOTTOM BAR (#116). It used to sit over the picture
+   and had to dodge iOS's unmute badge on a playing clip (#110); on the bar
+   nothing of ours is drawn over the picture, so there is nothing to dodge. */
+.meme-fav.in-bar {
+    position: static;
+    color: var(--text-muted);
+    opacity: .8;
+}
+.meme-fav.in-bar .ic { background: none; padding: 0; }
+.meme-fav.in-bar.on { color: var(--danger); opacity: 1; }
+
+/* In the detail view it is inline, beside a sentence saying what is true. */
+.meme-fav.big {
+    position: static;
+    width: auto;
+    height: var(--control-h, 44px);
+    padding: 0 var(--space-2);
+    color: var(--text-muted);
+    opacity: 1;
+}
+.meme-fav.big .ic { background: none; padding: 0; }
+.meme-fav.big.on { color: var(--danger); }
+
+.fav-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-bottom: var(--space-2);
+    /* IT WRAPS, because a flag joined it. On a phone the heart, its word and
+       "my own work" do not fit one line at 375px, and the thing that must
+       give way is the line, not the tap target (`hmkit blocks/ui.md`). */
+    flex-wrap: wrap;
+}
+
+/* A ONE-BIT FACT, beside the heart, which is the other one.
+ *
+ * A toggle: it says which way it points rather than relying on colour, so it
+ * gains a tick and a filled ground when it is on and is a hairline outline
+ * when it is off. Full `--control-h`, because it is a control on a phone and
+ * the 44px floor has no exceptions on a touch surface. `margin-inline-start:
+ * auto` puts it at the far end of the row, so the heart keeps the corner
+ * people reach for. */
+.meme-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--control-h);
+    padding: 0 var(--space-3);
+    margin-inline-start: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+}
+.meme-flag.on {
+    background: var(--accent-quiet);
+    border-color: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+}
+.meme-flag[disabled] { cursor: default; opacity: .7; }
+
+/* WHAT IT IS, for a reader who may not edit. Full-strength text, because it
+   is somebody's own words about the thing - unlike `.meme-text`, which is a
+   machine's reading of the words in the picture and is set quieter for
+   exactly that reason. */
+.meme-desc {
+    margin: 0 0 var(--space-2);
+    color: var(--text);
+    font-size: var(--text-md);
+    white-space: pre-wrap;
+}
+
+/* ---- what the model suggested ------------------------------------------ */
+.describe-row { margin-bottom: var(--space-3); }
+.describe-out { margin-top: var(--space-2); }
+.describe-text {
+    margin: 0 0 var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background: var(--bg-sunken);
+    border-radius: var(--radius-sm);
+    /* A SUGGESTION MUST NOT LOOK LIKE THE RECORD. It sits on a sunken ground
+       with a quiet accent rail, so it reads as something offered rather than
+       something the archive now says (`hmkit blocks/llm.md`). */
+    border-inline-start: 3px solid var(--accent);
+    color: var(--text-muted);
+}
+
+/* ---- coming back to where you were ------------------------------------- */
+/* A flash of recognition on the card you returned to. Without it the screen
+   just appears mid-list, which reads as a scroll position kept by accident.
+   An outline rather than a background: the card is a picture, and tinting it
+   would tint the picture. */
+.meme-card.landed {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    transition: outline-color .4s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+    .meme-card.landed { transition: none; }
+}
+
+/* ---- hovering a clip --------------------------------------------------- */
+/* The preview takes the poster's box exactly, so the card does not resize
+   under the pointer - which would move the thing being hovered out from under
+   it and produce a flicker between two states, the classic hover-preview bug.
+   Absolute inside the media box, which is already `position: relative` for
+   the play badge (line ~424) - stated there once and not restated here.
+   More specific than `.meme-card-media video` above deliberately, rather
+   than relying on coming later in the file: a rule that is correct because
+   of where it sits is one the next edit breaks (2.7.0). */
+.meme-card-media video.meme-preview {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: var(--bg-sunken);
+}
+/* The badge stays visible over a preview - it is what gives you the real
+   player with sound and a scrubber, and hiding it would make the preview look
+   like all there is. */
+.meme-card-media.is-previewing .meme-play { z-index: 2; }
+.fav-label { color: var(--text-muted); font-size: var(--text-sm); }
+
+/* The filter, beside the column-count control. `.btn-icon` already sizes it. */
+#fav-filter-btn.on {
+    color: var(--danger);
+    border-color: var(--danger);
+}
+
+/* ART AND FOOD (6.44.0): lit in the accent, not the heart's red, because a
+   shelf is not a like. One is lit at most. */
+.label-filter-btn.on {
+    color: var(--accent-text);
+    border-color: var(--accent);
+    background: var(--accent-quiet);
+}
+/* On the Places view the buttons sit in their own row over the map. */
+.map-labels { margin-bottom: var(--space-2); }
+/* The detail's label toggles: the first takes the far end of the row like a
+   flag, the next sits beside it rather than splitting the space. */
+.meme-label + .meme-label { margin-inline-start: 0; }
+
+/* RU/EN (hmedia#132): a word, not a glyph, so the square and the circle grow
+   to fit it at the small type size; 44px stays the minimum. `[hidden]` is
+   restated because `.random-nav .btn-round` sets a display that beats the
+   attribute's own. */
+.btn.lang-filter-btn {
+    width: auto;
+    min-width: var(--control-h, 44px);
+    padding: 0 var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+}
+.random-nav .btn-round.lang-filter-btn {
+    width: auto;
+    border-radius: var(--control-h, 44px);
+    padding: 0 var(--space-3);
+    font-size: var(--text-sm);
+}
+.lang-filter-btn[hidden] { display: none !important; }
+.lang-filter-btn.on {
+    color: var(--accent-text);
+    border-color: var(--accent);
+}
+
+/* ---- pasting on iOS -------------------------------------------------- */
+
+.paste-btn { margin-top: var(--space-3); }
+.paste-note { margin-top: var(--space-2); }
+
+/* ---- anonymous access (2.7.0) ---------------------------------------- */
+
+.account-note {
+    padding: 0 var(--space-3) var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    max-width: 22em;
+}
+
+/* The AI's honest empty answer (2.7.0). */
+.ai-empty { text-align: left; }
+
+/* The angle readout beside the rotation slider. Tabular, so the box does not
+   change width between 9° and 90° and shove the slider about as you drag. */
+.cap-deg {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    min-width: 3.4em;
+    text-align: right;
+    font-style: normal;
+}
+
+/* The flash is dismissable, so it has to look it and be reachable. */
+.flash { cursor: pointer; }
+.flash:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* How long the clip is. Bottom-right, opposite the heart, so the two controls
+   and the two facts never collide; tabular so 0:07 and 12:30 sit on the same
+   left edge down a column of cards. */
+.meme-dur {
+    position: absolute;
+    right: var(--space-2);
+    bottom: var(--space-2);
+    padding: 1px var(--space-2);
+    border-radius: var(--radius-sm, 4px);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    background: rgba(0, 0, 0, .6);
+    pointer-events: none;
+}
+
+/* ================================================== accessibility (2.9.0) */
+
+/* ---- on for everybody ------------------------------------------------- */
+
+/* SKIP LINK. Visually hidden until focused, which is the convention and also
+   the point: it is for the person tabbing, and nobody else needs the pixels.
+   Not `display:none` — a hidden-that-way link cannot be focused at all. */
+.skip-link {
+    position: absolute;
+    left: var(--space-3);
+    top: -100px;
+    z-index: 100;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: var(--text-md);
+    text-decoration: none;
+    transition: top .12s;
+}
+.skip-link:focus { top: var(--space-3); }
+
+/* The screen-reader-only pattern. `clip-path` as well as `clip`, and a 1px box
+   rather than `width:0` — a zero-sized element is dropped from the
+   accessibility tree by some engines, which is the opposite of the intent. */
+.visually-hidden {
+    position: absolute !important;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0; border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* A VISIBLE FOCUS RING ON EVERYTHING INTERACTIVE, and one definition of it.
+   There were four `:focus-visible` rules in this file for an app with several
+   dozen controls, so most of them fell back to whatever the engine happened to
+   draw — which in WebKit over a coloured background is often nothing. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    /* So the ring is visible against the accent itself — on a pressed chip or
+       a primary button the accent-on-accent outline would disappear. */
+    box-shadow: 0 0 0 4px var(--bg);
+}
+
+/* <main> is focused after every view change so the next Tab starts inside the
+   new screen. It is a container, not a control, so it gets no ring: an outline
+   around the whole page on every navigation is noise, and the announcement is
+   what carries the information. */
+#main-content:focus { outline: none; }
+
+/* ---- preferences, opt-in --------------------------------------------- */
+
+/* The type scale is redefined rather than the root font-size changed, because
+   tokens.css is in px — a percentage on <html> would move nothing. Overridden
+   here rather than in the vendored file, which must stay byte-identical.
+   `--control-h` grows with it: bigger text in a 44px box is text in a box that
+   no longer fits it. */
+html[data-text-scale="115"] {
+    --text-xs: 13px; --text-sm: 16px; --text-md: 18px; --text-lg: 23px;
+    --control-h: 48px;
+}
+html[data-text-scale="130"] {
+    --text-xs: 15px; --text-sm: 18px; --text-md: 21px; --text-lg: 26px;
+    --control-h: 52px;
+}
+
+/* Everything, not only keyboard focus. */
+html[data-focus-always] a:focus,
+html[data-focus-always] button:focus,
+html[data-focus-always] input:focus,
+html[data-focus-always] select:focus,
+html[data-focus-always] textarea:focus,
+html[data-focus-always] summary:focus,
+html[data-focus-always] [tabindex]:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* The in-app override. The OS setting is honoured separately and always — this
+   only ever ADDS the preference, because somebody who has asked their phone
+   for less motion has already answered the question. */
+html[data-reduce-motion] *,
+html[data-reduce-motion] *::before,
+html[data-reduce-motion] *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+}
+
+/* ---- Importing a Telegram export ------------------------------------- *
+ *
+ * Its own block below the ordinary upload form, separated by a rule rather
+ * than a heading alone: these are two different jobs - a handful of pictures
+ * off a phone, and nineteen thousand out of a channel - and running the wrong
+ * one is not a mistake worth making easy.
+ */
+.tg-import {
+    margin-top: var(--space-5);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border);
+}
+.tg-import h3 { margin: 0 0 var(--space-2); }
+/* The folder input is reached through its label, like the file input above. */
+.tg-import input[type="file"] { display: none; }
+
+.tg-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--space-2);
+    margin: var(--space-4) 0;
+}
+.tg-stat {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background: var(--bg-sunken);
+    border-radius: var(--radius);
+}
+.tg-stat span { color: var(--text-muted); }
+/* The numbers are the point of this panel and they are read as a column, so
+   they line up: proportional digits make 19,053 and 1,592 impossible to
+   compare at a glance. */
+.tg-stat strong { font-variant-numeric: tabular-nums; }
+
+.tg-run { margin-top: var(--space-4); }
+.tg-counts {
+    margin: var(--space-2) 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+}
+/* The tail of what is happening right now. Fixed height, so a run that has
+   been going for an hour does not push the failure list off the screen - the
+   failures are the part somebody has to act on. */
+.tg-recent {
+    list-style: none;
+    margin: var(--space-3) 0;
+    padding: 0;
+    max-height: 9em;
+    overflow-y: auto;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+.tg-recent li {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The pull-to-refresh band is GONE (5.0.0) - deleted rather than left
+ * dormant, because a superseded component with rules still in the stylesheet
+ * is one the next person cleans up back into use (the 2.5.0 lesson). What
+ * replaces it is a Reload item in the account menu; the reasoning is in
+ * app.js beside `installReloadControl` and in "no gestures" below.
+ */
+
+/* ---- About ------------------------------------------------------------ */
+.about-view { max-width: 42rem; }
+/* ~65 characters, which is where running text stops being a wall. */
+.about-lede { max-width: 34em; color: var(--text-muted); }
+.about-howto ol,
+.about-howto ul { padding-left: 1.25rem; }
+.about-howto li { margin-bottom: var(--space-2); }
+
+/* ---- The map ----------------------------------------------------------
+ *
+ * The outlines are SVG paths in the 360x180 equirectangular space the build
+ * tool writes; the viewBox is set per render to fit the data, so everything
+ * here is in USER UNITS and must not carry pixel sizes. `vector-effect` is
+ * what keeps a border one pixel wide at any zoom - without it a fitted view
+ * over one country draws coastlines a degree thick.
+ */
+.mapview { display: flex; flex-direction: column; gap: var(--space-4); }
+/* The map is the screen (8.03.0), as on the phone: the places list under it is
+ * gone, so the map takes the height the viewport leaves below the bars. */
+.mapview .worldmap { height: max(320px, calc(100dvh - 220px)); max-height: none; }
+/* The box holds the map and its zoom tools (hmedia#229). The map takes the
+ * finger (`touch-action: none`) so a pinch zooms it rather than the page; the
+ * page around it still scrolls. A plain wheel is never handled, see _panZoom.
+ * The tools sit UNDER the map, not over it: laid over a corner at phone width
+ * they covered a third of the map's top edge, pins included. */
+.mapzoom {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+}
+.mapzoom button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 var(--space-2);
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font: inherit;
+    cursor: pointer;
+}
+.detailmap { margin-top: var(--space-4); }
+.detailmap .worldmap { max-height: 40vh; }
+.worldmap {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    width: 100%;
+    /* A cap, not a height: a tall thin fit (Norway) would otherwise take the
+     * whole screen and leave the list below the fold. */
+    max-height: 60vh;
+    background: var(--bg-sunken);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+.worldmap .land path {
+    fill: var(--bg);
+    stroke: var(--border);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+.worldmap .pin circle {
+    fill: var(--accent);
+    stroke: var(--bg);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+}
+/* Home (contract 1.35): under the pins so a pin on it stays tappable. The area is
+ * decoration, so it takes no clicks; the house is the text colour, which no pin
+ * (accent) is, and the label is knocked out of the land by a halo in --bg. */
+.worldmap .home-area {
+    fill: var(--accent);
+    fill-opacity: 0.15;
+    stroke: var(--accent);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+}
+.worldmap .home-mark {
+    fill: var(--text);
+    stroke: var(--bg);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+}
+.worldmap .home-label {
+    fill: var(--text);
+    stroke: var(--bg);
+    stroke-width: 3;
+    paint-order: stroke;
+    pointer-events: none;
+}
+.worldmap .pin:hover circle,
+.worldmap .pin:focus circle { fill: var(--accent-text); }
+.worldmap .pin:focus { outline: none; }
+.worldmap .pin:focus-visible circle { stroke: var(--accent-text); stroke-width: 3; }
+
+/* THE LIST IS NOT A FALLBACK. A pin is a couple of pixels across on a phone,
+ * which is under any tap-target floor, and two cities at one zoom overlap into
+ * a single dot. The list is how both are reachable. */
+.placelist { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.placelist button {
+    display: flex; align-items: center; gap: var(--space-2);
+    min-height: var(--control-h);
+    padding: 0 var(--space-3);
+    background: var(--bg-sunken); border: 1px solid var(--border);
+    border-radius: var(--radius); color: inherit; font: inherit; cursor: pointer;
+}
+.placelist button:hover { border-color: var(--accent); }
+.pl-count {
+    min-width: 1.5em; padding: 0 .4em; text-align: center;
+    background: var(--accent-quiet); color: var(--accent-text);
+    border-radius: var(--radius-sm); font-variant-numeric: tabular-nums;
+}
+.mapfields { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.mapgrid {
+    display: grid; gap: var(--space-2);
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+.mapthumb img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); display: block; }
+
+/* ---- Bulk edit --------------------------------------------------------- */
+.bulkview { display: flex; flex-direction: column; gap: var(--space-4); }
+.bulkbar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.bulkbar input[type="search"] {
+    flex: 1 1 12rem;
+    /* 16px, or iOS Safari zooms the page on focus and does not zoom back. */
+    font-size: 16px;
+    min-height: var(--control-h);
+}
+.bulkgrid {
+    display: grid; gap: var(--space-2);
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+}
+.bulkcell { position: relative; cursor: pointer; display: block; }
+.bulkcell img {
+    width: 100%; aspect-ratio: 1; object-fit: cover; display: block;
+    border-radius: var(--radius-sm);
+    border: 3px solid transparent;
+}
+.bulkcell.on img { border-color: var(--accent); }
+/* The checkbox is a real input, positioned rather than hidden: a picker needs
+ * a real control for the keyboard, and `display:none` takes it out of the tab
+ * order entirely. */
+.bulkcell input {
+    position: absolute; top: 6px; left: 6px; z-index: 1;
+    width: 22px; height: 22px; accent-color: var(--accent);
+}
+.bulkform { display: flex; flex-direction: column; gap: var(--space-3); }
+.bulkfield { display: flex; flex-direction: column; gap: var(--space-1); }
+.bulkfield > span { font-weight: 600; }
+.bulkfield input[type="text"],
+.bulkfield input[type="number"],
+.bulkfield select { font-size: 16px; min-height: var(--control-h); }
+.bulkclear {
+    display: flex; align-items: center; gap: var(--space-2);
+    font-size: .875rem; color: var(--text-muted);
+}
+.bulkclear input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+/* ---- selecting several in the timeline ---------------------------------
+ *
+ * A MODE, not a checkbox on every card. A grid permanently covered in
+ * checkboxes is harder to look at every day, to make one occasional job
+ * easier - so the affordance appears only while selecting.
+ */
+/* ON TOP OF EVERYTHING IN THE GRID, AND CENTRED (HMC#294, operator).
+ * It sat at `top: 0` with the same z-index as the day heads, so scrolling
+ * slid it behind the app header and the next day's date painted over Delete.
+ * Now it sticks below the header, one layer above the day heads, and the
+ * day heads stick below it (`--selectbar-h`). The header's 100 stays above. */
+.selectbar {
+    display: flex; align-items: center; justify-content: center;
+    gap: var(--space-2); flex-wrap: wrap;
+    padding: var(--space-2) 0;
+    position: sticky; top: var(--header-h, 0px); z-index: 4;
+    background: var(--bg);
+}
+.meme-grid.selecting .group-head {
+    top: calc(var(--header-h, 0px) + var(--selectbar-h, 0px));
+}
+
+/* ---- the period the scrubber put you in (5.6.2) ------------------------ */
+
+/* A STATEMENT WITH A BUTTON ON IT, not a control.
+ *
+ * The scrubber's stop now bounds the list at both ends (`jumpTo`, #99), and a
+ * bounded list is indistinguishable from an archive that has run out - the
+ * loader says the same sentence either way. So the period is named in words,
+ * above the grid, with the way out beside it. Quiet ground and muted text:
+ * it is context for what is below it, and a chip as loud as the timeline bar
+ * would read as a third filter rather than as a caption.
+ *
+ * `flex-wrap`, because "Showing September 2026" and its button do not share a
+ * line at 375px and the thing that gives way is the line, not the tap target
+ * (`hmkit blocks/ui.md`). */
+.jumpbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    padding: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-sunken);
+}
+.jump-what { color: var(--text-muted); font-size: var(--text-sm); }
+
+/* ---- albums (hmedia#233 step B) ----------------------------------------
+ * One row of covers that scrolls sideways INSIDE ITSELF; `min-width: 0` on a
+ * grid or flex parent is what keeps it from widening the page at 375px. */
+.albums-row {
+    display: flex;
+    gap: var(--space-2);
+    overflow-x: auto;
+    min-width: 0;
+    max-width: 100%;
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-2);
+    scroll-snap-type: x proximity;
+}
+.album-tile {
+    flex: 0 0 auto;
+    width: 112px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    scroll-snap-align: start;
+}
+.album-tile img {
+    width: 112px;
+    height: 112px;
+    object-fit: cover;
+    border-radius: var(--radius);
+    background: var(--bg-sunken);
+}
+.album-title {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.album-count { font-size: var(--text-sm); color: var(--text-muted); }
+
+/* ---- people (faces, docs/faces-plan.md) ---------------------------------
+ * A grid of round faces with the name field under each, as in iOS Photos.
+ * `minmax(96px, 1fr)` gives three across at 375px and never a sideways
+ * scroll; the field is the full tile width so a long name stays editable. */
+.people-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: var(--space-3) var(--space-2);
+    min-width: 0;
+}
+.person-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.person-face {
+    width: 88px; height: 88px; padding: 0; border: 0; border-radius: 50%;
+    overflow: hidden; background: var(--bg-sunken); cursor: pointer;
+}
+.person-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.person-name {
+    width: 100%; min-width: 0; text-align: center;
+    font: inherit; font-size: var(--text-sm); color: var(--text);
+    background: transparent; border: 1px solid transparent; border-radius: var(--radius);
+    padding: 2px 4px; min-height: 32px;
+}
+.person-name:hover, .person-name:focus { border-color: var(--border); background: var(--bg); }
+.person-name::placeholder { color: var(--text-muted); }
+.person-count { font-size: var(--text-sm); color: var(--text-muted); }
+.jump-name { width: auto; flex: 1 1 8em; text-align: left; font-weight: 600; }
+
+/* The tags under a photo: a chip per person, its face and name, and a
+ * ✕ that says "not in this photo". Wraps; never scrolls the page. */
+.people-tags { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
+.person-chip {
+    display: inline-flex; align-items: center; min-width: 0; max-width: 100%;
+    border: 1px solid var(--border); border-radius: 999px; background: var(--bg);
+}
+.person-chip .chip-open {
+    display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 36px;
+    padding: 2px 10px 2px 2px; border: 0; background: none; color: var(--text);
+    font: inherit; font-size: var(--text-sm); cursor: pointer;
+}
+.person-chip .chip-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-chip img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+.person-chip .chip-x {
+    min-width: 36px; min-height: 36px; border: 0; background: none;
+    color: var(--text-muted); cursor: pointer; border-radius: 50%;
+}
+
+/* ---- the card's bar (#116) ---------------------------------------------
+ *
+ * Below the picture: the heart on the left, the details on the right and,
+ * while selecting, the ring between them. One control high and nothing else,
+ * so the picture is most of the card. No date: it is the heading when the
+ * timeline is grouped, and the details show it (2026-10-15). */
+.card-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+    min-height: var(--control-h, 44px);
+}
+.card-info {
+    width: var(--control-h, 44px);
+    height: var(--control-h, 44px);
+    display: flex; align-items: center; justify-content: center;
+    border: 0; background: transparent; cursor: pointer;
+    color: var(--text-muted);
+}
+.card-info:hover, .card-info:focus-visible { color: var(--text); }
+
+/* Share (hmedia#131): the middle of the bar, between the heart and the
+ * details. While selecting the ring takes the middle and share steps out, so
+ * a tap there picks the card and never opens a sheet. */
+.meme-share {
+    width: var(--control-h, 44px);
+    height: var(--control-h, 44px);
+    display: flex; align-items: center; justify-content: center;
+    border: 0; background: transparent; cursor: pointer; padding: 0;
+    color: var(--text-muted);
+}
+.meme-share:hover, .meme-share:focus-visible { color: var(--text); }
+.meme-grid.selecting .card-bottom .meme-share { display: none; }
+.meme-share.big { width: auto; padding: 0 var(--space-2); }
+
+/* The ring. Not a checkbox: a real input on every tile would be in the tab
+ * order for a grid of two hundred, a keyboard trap rather than an
+ * accessibility win - the select bar's buttons are the keyboard path. The
+ * group heading's ring IS a button, because there are few of them. */
+.card-pick, .group-pick {
+    display: none;
+    flex: 0 0 auto;
+    width: 24px; height: 24px; border-radius: 50%;
+    border: 2px solid var(--text-muted);
+    background: transparent;
+    padding: 0;
+    box-sizing: border-box;
+}
+.meme-grid.selecting .card-pick,
+.meme-grid.selecting .group-pick { display: block; }
+.group-pick { cursor: pointer; }
+/* The heading's ring is small, its target is not. */
+.group-pick { position: relative; }
+.group-pick::before { content: ""; position: absolute; inset: -10px; }
+.meme-grid.selecting .meme-card.picked .card-pick,
+.meme-grid.selecting .group-head.picked .group-pick {
+    border-color: var(--accent);
+    background: var(--accent);
+}
+/* A tick, drawn rather than a glyph: `check` is "true of this item", not
+ * "chosen" (hmkit blocks/ui.md). Two borders of a rotated box, the short leg
+ * and the long one. It was one 45deg gradient stripe, which is a single
+ * diagonal line: on a filled circle that reads as "not allowed", the
+ * opposite of picked (hmedia#141). */
+.card-pick { position: relative; }
+.meme-grid.selecting .meme-card.picked .card-pick::after,
+.meme-grid.selecting .group-head.picked .group-pick::after {
+    content: "";
+    position: absolute;
+    left: 50%; top: 45%;
+    width: 5px; height: 10px;
+    border: solid var(--accent-ink);
+    border-width: 0 2px 2px 0;
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+.meme-grid.selecting .meme-card { cursor: pointer; }
+.meme-grid.selecting .meme-card.picked .meme-card-media {
+    outline: 3px solid var(--accent); outline-offset: -3px;
+}
+.meme-grid .group-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: var(--space-2);
+}
+
+/* LONG PRESS AND DRAG ARE OURS ON THE GRID (#116). Without these the press
+ * opens iOS's "Save image" callout and the drag lifts the picture out of the
+ * page. `pan-y` while selecting: a vertical move still scrolls, a sideways one
+ * reaches the drag-select. */
+.meme-grid .meme-card {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.meme-grid .meme-card img { -webkit-user-drag: none; }
+.meme-grid.selecting .meme-card { touch-action: pan-y; }
+dialog.modify {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--bg); color: var(--text);
+    padding: var(--space-4); max-width: 26rem; width: calc(100% - 2rem);
+    margin: auto; /* see dialog.share-menu */
+}
+dialog.modify::backdrop { background: rgba(0, 0, 0, .45); }
+dialog.modify input { font-size: 16px; min-height: var(--control-h); }
+/* Add to album and In album (hmedia#262): one button per album or move,
+   wrapping, so a long list scrolls inside the dialog, never the page. */
+dialog.album-pick .album-pick-list {
+    display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 1rem;
+    max-height: 40vh; overflow-y: auto;
+}
+dialog.album-pick .album-pick-list .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* Day-first text and a Monday-first calendar, independent of device locale. */
+.date-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+.date-picker > input[type="text"] { min-width: 0; width: 100%; }
+.date-calendar { grid-column: 1 / -1; padding-block: var(--space-2); margin-inline: calc(-1 * var(--space-2)); border: 1px solid var(--border); border-radius: var(--radius); }
+.date-calendar[hidden] { display: none; }
+.date-calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.date-calendar-nav strong { text-align: center; }
+.date-weekdays, .date-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
+.date-weekdays span { text-align: center; color: var(--text-muted); padding-block: var(--space-2); }
+.date-days .btn { min-width: 0; padding-inline: 0; min-height: var(--control-h); }
+.date-days .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-quiet); }
+dialog.share-menu {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--bg); color: var(--text);
+    padding: var(--space-4); max-width: 22rem; width: calc(100% - 2rem);
+    /* The page's margin reset also strips a modal dialog's `margin: auto`,
+       which is what centres it: without this it opens in the top-left. */
+    margin: auto;
+}
+dialog.share-menu::backdrop { background: rgba(0, 0, 0, .45); }
+dialog.share-menu h3 { margin: 0 0 var(--space-2); }
+.share-state:empty { display: none; }
+.share-actions { display: flex; flex-direction: column; gap: var(--space-2); }
+.share-actions .btn { min-height: var(--control-h, 44px); justify-content: center; text-decoration: none; }
+.share-actions [hidden] { display: none; }
+
+/* ---- upload: what is chosen, and progress that does not scroll --------- */
+.chosen {
+    display: flex; align-items: center; gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    background: var(--accent-quiet); color: var(--accent-text);
+    border-radius: var(--radius); font-weight: 600;
+    margin-bottom: var(--space-3);
+}
+/* THE OVERALL BAR IS THE ANSWER TO "is it working", so it is the thing that
+ * does not move off screen. A row per file put the three that were actually
+ * uploading below four hundred pending ones. */
+.upload-overall { position: sticky; top: 0; z-index: 2; background: var(--bg);
+                  padding: var(--space-2) 0; }
+.progress-bar.big { height: 10px; }
+.upload-overall-line {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-variant-numeric: tabular-nums; margin-top: var(--space-1);
+}
+
+/* ---- no gestures ------------------------------------------------------- *
+ *
+ * THE APP OWNS ONE GESTURE - dragging the scrubber - AND THE BROWSER OWNS
+ * NONE. That is a decision (operator, 5.0.0) and it was forced by a
+ * collision: the scrubber is a vertical drag on the right edge and
+ * pull-to-refresh was a vertical drag anywhere at the top of the page, so
+ * with the timeline scrolled up the same movement meant two things and the
+ * browser had to guess between them.
+ *
+ * The general rule, and it is why the others go too: **a gesture is invisible
+ * and has no name.** You cannot put a label on it, you cannot disable it for
+ * one screen without the reader wondering why it stopped working, and when
+ * two of them overlap nobody can tell which one they got. A control can be
+ * looked at. So the app keeps the one gesture it cannot replace with a
+ * button - a scrubber IS a drag - and everything else is a control.
+ *
+ * What is switched off here, and why each one:
+ *
+ *   `overscroll-behavior: none` - the rubber-band at the top and bottom.
+ *   It is what a pull-to-refresh grows out of, and on a grid that loads more
+ *   as you reach the end it reads as the list having stopped.
+ *
+ *   `touch-action: manipulation` - DOUBLE-TAP TO ZOOM. On a page of pictures
+ *   a double tap is a plausible thing to do to a photo, and what it does
+ *   is scale the chrome and slide the top bar off screen, leaving no way back
+ *   except a reload. It keeps single taps and scrolling, which is the whole
+ *   point of `manipulation` over `none`.
+ *
+ *   `-webkit-touch-callout: none` on media - the long-press menu over a
+ *   picture. hmedia has its own long-press-ish affordances on a card and iOS
+ *   would otherwise open "Save Image / Copy" over the top of them. The
+ *   picture is still reachable: the detail view links the original.
+ *
+ * NOT switched off: text selection anywhere text is meant to be read or
+ * copied, and the browser's own back. An app that eats Back is an app people
+ * cannot leave.
+ */
+html, body {
+    overscroll-behavior: none;
+    touch-action: manipulation;
+}
+.meme-card-media img,
+.meme-card-media video,
+.meme-card-media {
+    -webkit-touch-callout: none;
+}
+
+/* ---- the scrubber -------------------------------------------------------
+ *
+ * A strip of stops down the right edge, fixed to the window rather than to
+ * the page: it is a control over the whole archive, not a thing at one place
+ * in the document, and a scrubber that scrolls away is one you cannot reach
+ * from where you need it.
+ *
+ * `touch-action: none` is load-bearing. Without it the browser claims a
+ * vertical drag for scrolling before `pointermove` is ever delivered, so on a
+ * phone - the one place this control is for - dragging it would scroll the
+ * page and the strip would look broken.
+ */
+.scrubber {
+    position: fixed;
+    top: calc(var(--control-h) + var(--space-6, 40px));
+    right: 0;
+    bottom: var(--space-5);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-inline: var(--space-2);
+    touch-action: none;
+    /* The stops are the target; the column between them is not, so a tap
+       meant for a card near the right edge is not eaten by the strip. */
+    pointer-events: none;
+}
+/* A YEAR AND ITS MONTHS. The months are collapsed until the reader is in
+   that year - "subbullets as month which are seen when scrolling" - so a ten
+   year archive is ten marks rather than a hundred and twenty. */
+.scrubber .scrub-year {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+.scrubber .scrub-months {
+    display: none;
+    flex-direction: column;
+    align-items: flex-end;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+}
+.scrubber .scrub-year.on { flex-grow: 3; }
+.scrubber .scrub-year.on .scrub-months { display: flex; }
+/* A month mark is shorter than its year's, so the hierarchy is visible
+   without reading anything. */
+.scrubber .scrub-m { border-right-width: 1px; opacity: .75; }
+.scrubber .scrub-y { font-weight: 600; }
+
+.scrubber .scrub-stop {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    /* A HAIRLINE UNTIL IT IS TOUCHED. At rest this is a faint ruler beside
+       the pictures; the tap target is the full width of the strip, which is
+       why the padding is on the parent and the mark is drawn with a border
+       rather than by making the button itself big. */
+    min-width: 28px;
+    min-height: 8px;
+    flex: 1 1 auto;
+    border: 0;
+    border-right: 2px solid var(--border-strong);
+    background: transparent;
+    color: var(--text-faint);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    cursor: ns-resize;
+    padding: 0 var(--space-1) 0 0;
+}
+.scrubber .scrub-stop.on { border-right-color: var(--accent); color: var(--accent-text); }
+.scrubber .scrub-stop:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* The label that follows the thumb. Fixed and to the LEFT of the strip,
+   because under a finger the strip itself is not visible - which is the whole
+   reason iOS draws one. */
+.scrub-label {
+    position: fixed;
+    right: 44px;
+    transform: translateY(-50%);
+    z-index: 6;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+}
+
+/* The grid keeps clear of the strip, or the right-hand column sits under it. */
+.scrubber:not([hidden]) ~ #timeline-grid,
+#timeline-grid { padding-right: 0; }
+body:has(.scrubber:not([hidden])) #timeline-grid { padding-right: 34px; }
+
+/* A Live Photo (hmedia#186): the mark top-left, where the heart is not, and
+   the motion laid over the still it belongs to. The mark is a fact, not a
+   control, so it takes no taps; the press lands on the card under it. */
+.meme-live {
+    position: absolute;
+    left: var(--space-2);
+    top: var(--space-2);
+    padding: 1px var(--space-2);
+    border-radius: var(--radius-sm, 4px);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: .04em;
+    color: #fff;
+    background: rgba(0, 0, 0, .6);
+    pointer-events: none;
+}
+[data-motion] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.meme-live-motion {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    /* The still stays in sight until the motion has a frame to show (hmedia#278). */
+    opacity: 0;
+    transition: opacity .15s;
+}
+.meme-live-motion.playing { opacity: 1; }
+
+/* ---- a bare tile (hmedia#179) ---------------------------------------------
+ *
+ * The skin asks with `--grid-tile: bare` (skins.css) and the grid publishes
+ * it as `data-tile` (app.gridTile). The picture is the whole tile: square
+ * corners, no shadow, no lift, no bar. A favourite is a mark over it and not
+ * a control; it is changed in the viewer. While selecting, the ring stays,
+ * over the picture's corner, because the bar it lives in is gone. */
+.card-fav-mark { display: none; }
+.meme-grid[data-tile="bare"] .meme-card {
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+}
+.meme-grid[data-tile="bare"] .meme-card:hover { transform: none; }
+.meme-grid[data-tile="bare"][data-cols="1"] .meme-card + .meme-card {
+    border-top: 0;
+    padding-top: 0;
+}
+.meme-grid[data-tile="bare"] .card-bottom {
+    position: absolute;
+    right: 0; bottom: 0;
+    min-height: 0;
+    padding: var(--space-2);
+    pointer-events: none;
+}
+.meme-grid[data-tile="bare"] .card-bottom > :not(.card-pick) { display: none; }
+.meme-grid[data-tile="bare"].selecting .card-pick {
+    background: rgba(0, 0, 0, .25);
+    border-color: #fff;
+}
+.meme-grid[data-tile="bare"] .meme-info {
+    position: absolute;
+    top: 0; left: 0;
+    padding: var(--space-1, 4px);
+    pointer-events: none;
+}
+.meme-grid[data-tile="bare"] .meme-card.is-fav .card-fav-mark {
+    display: flex;
+    position: absolute;
+    left: var(--space-2); bottom: var(--space-2);
+    color: #fff;
+    pointer-events: none;
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, .7));
+}
+.meme-grid[data-tile="bare"] .meme-card.is-fav .card-fav-mark .ic { fill: currentColor; }
+
+/* ---- a flush tile (memes, 6.17.1) -----------------------------------------
+ *
+ * `--grid-tile: flush`: the card keeps its bar (a meme's heart, share and info
+ * are used from the stream) but loses everything that spaced it from the next
+ * one: square corners, no shadow, no lift, and at one-across no padding. The
+ * hairline stays: with no gap it is the only thing between one meme's bar and
+ * the next picture, and without it "the memes merge visually" (the gap's
+ * comment above) comes back. ui_check `timeline` holds that line. */
+.meme-grid[data-tile="flush"] .meme-card {
+    border-radius: 0;
+    box-shadow: none;
+}
+.meme-grid[data-tile="flush"] .meme-card:hover { transform: none; }
+.meme-grid[data-tile="flush"][data-cols="1"] .meme-card + .meme-card {
+    padding-top: 0;
+}
+
+/* A PINCH IS OURS ON THE GRID (hmedia#179): pan in both axes, never zoom,
+ * so a two-finger move reaches `setupPinch` instead of scaling the page. */
+#timeline-grid { touch-action: pan-x pan-y; }
+
+/* ---- the full-screen viewer (hmedia#179) ---------------------------------
+ *
+ * Black, whatever the theme: a photo is judged against no colour at
+ * all, and every photo app does the same. The picture is contained, never
+ * cropped. The icons sit at the TOP, because a clip's own controls are at
+ * the bottom; the safe area keeps them clear of the notch. */
+html.viewer-open { overflow: hidden; }
+dialog.viewer {
+    position: fixed;
+    inset: 0;
+    width: 100vw; height: 100vh; height: 100dvh;
+    max-width: none; max-height: none;
+    margin: 0; padding: 0; border: 0;
+    background: #000;
+    color: #fff;
+    touch-action: none;
+    overscroll-behavior: contain;
+}
+dialog.viewer::backdrop { background: #000; }
+.viewer-media {
+    position: absolute;
+    inset: 0;
+    display: flex; align-items: center; justify-content: center;
+}
+.viewer-media img, .viewer-media video {
+    display: block;
+    /* FITTED TO THE SCREEN, up as well as down: a 1080px rendition on a
+       1440px screen is the photo, not a thumbnail in a black room. */
+    width: 100%; height: 100%;
+    object-fit: contain;
+    -webkit-user-drag: none;
+}
+.viewer .meme-live-motion { object-fit: contain; }
+.viewer .meme-live {
+    top: calc(env(safe-area-inset-top, 0px) + var(--space-3));
+    left: calc(env(safe-area-inset-left, 0px) + var(--space-3));
+    z-index: 1;
+}
+.viewer-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: var(--space-2);
+    padding: calc(var(--space-2) + env(safe-area-inset-top, 0px))
+             calc(var(--space-3) + env(safe-area-inset-right, 0px))
+             var(--space-2)
+             calc(var(--space-3) + env(safe-area-inset-left, 0px));
+    background: linear-gradient(rgba(0, 0, 0, .55), transparent);
+    pointer-events: none;
+}
+.viewer-bar > * { pointer-events: auto; }
+.viewer-bar .meme-fav:not(.on), .viewer-bar .meme-share, .viewer-bar .card-info { color: #fff; }
+dialog.viewer:focus { outline: none; }
+.viewer-people {
+    position: absolute; left: 0; right: 0; bottom: 0; margin: 0;
+    padding: var(--space-4, 16px)
+             calc(var(--space-3) + env(safe-area-inset-right, 0px))
+             calc(var(--space-3) + env(safe-area-inset-bottom, 0px))
+             calc(var(--space-3) + env(safe-area-inset-left, 0px));
+    background: linear-gradient(transparent, rgba(0, 0, 0, .55));
+}
+.viewer-people .person-chip { background: rgba(0, 0, 0, .45); border-color: rgba(255, 255, 255, .35); }
+.viewer-people .chip-open { color: #fff; }
+
+/* The detail screen's facts (6.42.0): when the picture is from, first. */
+.meme-about { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3);
+  margin: var(--space-3) 0; font-size: 0.9rem; }
+.meme-about dt { color: var(--text-muted); }
+.meme-about dd { margin: 0; }
+
+/* ---- photo correction review (hmedia#289) ------------------------------------
+ * One card per finding: before and after stacked in one square, the after side
+ * clipped from the left to the slider's value, so dragging reveals the change
+ * over the same pixels. The range input covers the square and is transparent:
+ * the whole picture is the handle, a thumb is drawn by the line only. */
+.corrections .corr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-3) 0; }
+.corrections .corr-bar input[type=range] { flex: 1 1 8rem; min-width: 0; }
+.corr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
+.corr-item { background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: var(--space-2); display: flex; flex-direction: column; gap: var(--space-2); }
+.corr-split { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: var(--radius); background: var(--bg-sunken); }
+.corr-split img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.corr-split .corr-after { clip-path: inset(0 0 0 var(--split)); }
+.corr-split::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--split); width: 2px;
+  margin-left: -1px; background: var(--accent); pointer-events: none; }
+.corr-split .corr-slider { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+/* The split follows the pointer itself (app.js), not the range: a range's thumb offsets the value
+   from the finger, and iOS moves a range only by dragging its thumb. The range stays for the
+   keyboard. pan-y keeps a vertical swipe scrolling the list. */
+.corr-split { touch-action: pan-y; cursor: ew-resize; }
+.corr-split .corr-slider { pointer-events: none; }
+.corr-split:has(.corr-slider:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.corr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-muted); }
+.corr-meta .corr-photo img { width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: var(--radius); display: block; }
+.corr-review { color: var(--warning); }
+.corr-actions { display: flex; gap: var(--space-2); }
+.corr-actions .btn { flex: 1; min-height: var(--control-h); }
+.corrections .corr-glare { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-h); }
+
+/* ---- the wrench (8.03.0) ------------------------------------------------
+   The last icon of the bar, holding Describe and Remove dust only. Reuses the
+   account menu's box and rows; it opens leftward from its right edge, since
+   the wrench ends the row (a left anchor ran off a phone in 8.02.0). */
+.tools-wrap { position: relative; flex: 0 0 auto; }
+.tools-menu { right: 0; left: auto; min-width: 220px; max-width: calc(100vw - var(--space-4)); }

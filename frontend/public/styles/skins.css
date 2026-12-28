@@ -1,0 +1,339 @@
+/* A SKIN IS A SET OF TOKEN OVERRIDES, and nothing else.
+ *
+ * One image is deployed several times, each holding a different kind of
+ * thing, and a family should be able to tell at a glance which archive they
+ * are in. The profile chooses the skin (app/profiles.py); this file is where
+ * the skins live.
+ *
+ * THREE RULES, and the first is the one that would otherwise be broken by
+ * accident:
+ *
+ *   1. NEVER EDIT `vendor/tokens.css`. It is vendored byte-identical from
+ *      hmkit and policed by `hmkit/tools/design-check`; a skin that reached
+ *      into it would drift every app that shares it. A skin only ever
+ *      REDEFINES tokens, from outside, in its own block.
+ *
+ *   2. Every skin defines its LIGHT palette on `:root[data-skin="x"]` and its
+ *      dark one twice - once under `prefers-color-scheme: dark` guarded with
+ *      `:not([data-theme="light"])`, once under `[data-theme="dark"]` - so it
+ *      works in all three theme states: system, explicitly light, explicitly
+ *      dark. A colour whose only definition sits inside a media query is the
+ *      classic unreadable-page bug.
+ *
+ *   3. A skin moves the SURFACE RAMP, the ACCENT and exactly three more
+ *      things, each of them a token: the DISPLAY TYPEFACE, the GRID DENSITY
+ *      and the MEDIA ASPECT POLICY. The grid tile (`--grid-tile`) is part of
+ *      the density: a `bare` tile has square corners, which is the one
+ *      radius a skin may move, and only inside the grid (hmedia#179). It does not move `--text*`, whose
+ *      contrast ratios are measured and written down in tokens.css, and it
+ *      does not move the spacing scale, the radii, the control height, the
+ *      type scale, the nav grammar or the card component.
+ *
+ *      ONE EXCEPTION, and it exists to keep the contract rather than break
+ *      it. A skin that moves the ground far enough changes what its own
+ *      `--text*` measure against: `--text-faint` is 5.33:1 on white, which is
+ *      the documented floor, so ANY darkening of a light ramp puts it under.
+ *      What tokens.css is protecting is a measured ratio, not a hex, so a
+ *      skin may restate `--text-muted` and `--text-faint` on exactly one
+ *      condition: **the ratio against that skin's own `--bg-raised` is
+ *      measured and written next to the value**, and the faint floor of
+ *      5.3:1 is met. A restatement without the number is the drift this rule
+ *      exists to prevent. `--text` itself never moves.
+ *
+ *      AND IT IS RESTATED IN ALL THREE BLOCKS, exactly like the ramp - which
+ *      is rule 2 in mirror image and cost a round of the harness to find. A
+ *      dark ink written only in the light block does not stay there: this
+ *      file loads after tokens.css and `:root[data-skin="x"]` is as specific
+ *      as the kit's own dark rules, so the LIGHT value wins in dark mode too.
+ *      Measured, before it was fixed: `#525252` on album's dark ground is
+ *      **2.07:1**, from a value chosen to hit 5.33 on its light one. The
+ *      dark blocks therefore restate the kit's dark inks even where the
+ *      numbers are unchanged - that is not a pointless override, it is what
+ *      undoes the light one.
+ *
+ *      That list is the line between one project and four, and the three
+ *      additions are on the right side of it because a cookbook and a gallery
+ *      do not differ only in hue: a painting must never be cropped, and a
+ *      recipe is read rather than browsed. Four archives in four colours is
+ *      one app in four coats - the good half - and also four screens
+ *      emphasising the wrong thing three times. What may NOT differ is
+ *      everything a person's hands learn: where Back lives, how tall a
+ *      control is, what a tap does.
+ *
+ *      The tokens (all consumed with a fallback, so `default` defines none
+ *      and nothing needs adding to the vendored tokens.css):
+ *
+ *        --font-display        headings and card titles; falls back to --font-ui
+ *        --grid-cols-wide      the column counts offered from 700px, space
+ *                              separated; FIRST IS THE DEFAULT
+ *        --grid-cols-narrow    the same for a phone
+ *        --grid-gutter         the gap between cards
+ *        --grid-bleed          how far the grid runs past the page inset
+ *        --card-media-ratio    unset = the picture's own shape; a number crops
+ *        --card-media-fit      how it crops when it does
+ *        --grid-tile           `bare`: the picture alone, square corners, the
+ *                              heart as a mark over it, no bar (hmedia#179);
+ *                              `flush`: the card and its bar, square and
+ *                              touching (feed, 6.17.1);
+ *                              unset = the card with its bar. A tap opens the
+ *                              viewer either way: the tile changes, the tap
+ *                              does not
+ *
+ * `default` is deliberately empty: it is the app as it stands, the baseline
+ * every skin is measured against, and an override that restates the token it
+ * overrides is one that silently stops tracking the kit. The memes profile
+ * moved off it to `feed` in 6.17.1.
+ */
+
+/* ---- feed ----------------------------------------------------------------
+ * Memes. Density only, no paint: the operator asked for the stream
+ * with no space between memes (2026-10-24), but not album's bare tile - a
+ * meme's heart, share and info stay on its bar. Edge to edge, so the grid
+ * pays back the page inset like album does. */
+:root[data-skin="feed"] {
+    --grid-gutter: 0px;
+    --grid-tile: flush;
+    --grid-bleed: var(--page-inset, 1rem);
+}
+
+/* ---- gallery -------------------------------------------------------------
+ * The seed for the paintings profile: a warmer, quieter ground so a picture
+ * on it reads as hung rather than posted. Unreferenced by any profile today,
+ * and that is on purpose - it is the proof that the mechanism works, exercised
+ * by tools/ui_check.py, and the thing hmart will claim when it exists.
+ */
+:root[data-skin="gallery"] {
+    /* THE THREE NON-COLOUR AXES, stated once.
+     *
+     * They are not colours, so unlike the ramp they are NOT repeated under
+     * the two dark blocks - a typeface does not change with the light.
+     *
+     * A serif display face, from the SYSTEM stack: the CSP admits only
+     * fonts.googleapis.com, a hosted face is a request on the critical path,
+     * and a family archive opened on a phone in a museum must not wait for a
+     * font before showing a painting. So it is free and never blocks the
+     * first paint.
+     *
+     * Two-up on a desktop, not a contact sheet, and a wide gutter: what is
+     * being looked at is one picture at a time, hung with space around it.
+     *
+     * NO aspect tokens on purpose, which is the load-bearing absence here. A
+     * centre crop removes the top and the bottom of a painting, which is most
+     * of what a painting is - and the app's default is already the picture's
+     * own shape, so an override restating it is one that silently stops
+     * tracking the kit. */
+    --font-display: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+    --grid-cols-wide: 2 1 3;
+    --grid-cols-narrow: 1 2;
+    --grid-gutter: 40px;
+}
+:root[data-skin="gallery"] {
+    --base-0: #fbfaf7;
+    --base-1: #f2f0ea;
+    --base-2: #e7e4db;
+    --base-3: #dbd7cc;
+    --base-4: #c9c4b6;
+    --border: #d6d1c4;
+    --border-strong: #b3ac9b;
+    /* Re-measured against THIS ground, per the exception in the header: the
+     * kit's own faint is 5.11:1 on a warm #fbfaf7, just under the 5.3 floor.
+     * Found by the harness computing the ratio rather than trusting it. */
+    --text-faint:   #676767;   /*  5.4:1 on --base-0 */
+    --accent:       #7a5c2e;
+    --accent-ink:   #ffffff;
+    --accent-text:  #6b4f26;
+    --accent-quiet: #f0e8d8;
+}
+@media (prefers-color-scheme: dark) {
+    :root[data-skin="gallery"]:not([data-theme="light"]) {
+        --base-0: #14120f;
+        --base-1: #1b1815;
+        --base-2: #24201b;
+        --base-3: #2f2a23;
+        --base-4: #453e33;
+        --border: #322c24;
+        --border-strong: #4d453a;
+        --text-muted:   #bdbdbd;   /*  8.6:1 on --base-2 */
+        --text-faint:   #a1a1a1;   /*  6.3:1 on --base-2 */
+        --accent:       #c9a35e;
+        --accent-ink:   #14120f;
+        --accent-text:  #d8b877;
+        --accent-quiet: #2a2318;
+    }
+}
+:root[data-skin="gallery"][data-theme="dark"] {
+    --base-0: #14120f;
+    --base-1: #1b1815;
+    --base-2: #24201b;
+    --base-3: #2f2a23;
+    --base-4: #453e33;
+    --border: #322c24;
+    --border-strong: #4d453a;
+    --text-muted:   #bdbdbd;   /*  8.6:1 on --base-2 */
+    --text-faint:   #a1a1a1;   /*  6.3:1 on --base-2 */
+    --accent:       #c9a35e;
+    --accent-ink:   #14120f;
+    --accent-text:  #d8b877;
+    --accent-quiet: #2a2318;
+}
+
+/* ---- kitchen -------------------------------------------------------------
+ * The recipes profile. Warmer and greener than the archive default so a
+ * cookbook does not look like a meme feed, and a deep herb accent rather than
+ * the house vermilion, which on a page of food photos reads as a warning.
+ */
+:root[data-skin="kitchen"] {
+    /* A RECIPE IS READ, so the default is one wide column rather than a wall
+     * of tiles, and the picture is a banner over the words instead of the
+     * whole card: 16/9, cropped. Cropping is fine HERE and nowhere else -
+     * what a photo of a finished dish loses at the top and the bottom is
+     * tablecloth, whereas a painting loses the painting (see gallery above).
+     *
+     * The typeface is the UI stack, by omission. A cookbook wants a serif
+     * about as much as a meme feed does, and stating `--font-display:
+     * var(--font-ui)` would be an override that says nothing. */
+    --grid-cols-wide: 1 2 3;
+    --grid-cols-narrow: 1 2;
+    --card-media-ratio: 16 / 9;
+    --card-media-fit: cover;
+}
+:root[data-skin="kitchen"] {
+    --base-0: #fdfcf8;
+    --base-1: #f5f4ec;
+    --base-2: #eae9df;
+    --base-3: #dedcd0;
+    --base-4: #cbc9ba;
+    --border: #d9d7c9;
+    --border-strong: #b2af9d;
+    /* 5.19:1 with the kit's own faint on this ground - same story as gallery
+     * above, and the same re-measured value. */
+    --text-faint:   #676767;   /*  5.5:1 on --base-0 */
+    --accent:       #3f6b3a;
+    --accent-ink:   #ffffff;
+    --accent-text:  #355b31;
+    --accent-quiet: #e6efe3;
+}
+@media (prefers-color-scheme: dark) {
+    :root[data-skin="kitchen"]:not([data-theme="light"]) {
+        --base-0: #10130f;
+        --base-1: #171b15;
+        --base-2: #1f241c;
+        --base-3: #2a3126;
+        --base-4: #3e4738;
+        --border: #2c3328;
+        --border-strong: #47523f;
+        --text-muted:   #bdbdbd;   /*  8.4:1 on --base-2 */
+        --text-faint:   #a1a1a1;   /*  6.1:1 on --base-2 */
+        --accent:       #86b87c;
+        --accent-ink:   #10130f;
+        --accent-text:  #9dcb93;
+        --accent-quiet: #1d2619;
+    }
+}
+:root[data-skin="kitchen"][data-theme="dark"] {
+    --base-0: #10130f;
+    --base-1: #171b15;
+    --base-2: #1f241c;
+    --base-3: #2a3126;
+    --base-4: #3e4738;
+    --border: #2c3328;
+    --border-strong: #47523f;
+    --text-muted:   #bdbdbd;   /*  8.4:1 on --base-2 */
+    --text-faint:   #a1a1a1;   /*  6.1:1 on --base-2 */
+    --accent:       #86b87c;
+    --accent-ink:   #10130f;
+    --accent-text:  #9dcb93;
+    --accent-quiet: #1d2619;
+}
+
+/* NOTE: `gallery` above is the paintings profile's skin. It was written in
+   3.4.0 as the proof that the mechanism works, before any profile claimed it;
+   `paintings` claims it now, so it is no longer unreferenced. */
+
+/* ---- album ---------------------------------------------------------------
+ * The photos profile. A cooler, deeper ramp than the others in BOTH
+ * themes rather than a dark default: the picture is the whole content here
+ * and a quieter surround is what lets it be, but overriding the viewer's own
+ * theme is exactly what the token system exists not to do. So it reads as a
+ * photo app in either, and the choice stays theirs.
+ *
+ * The accent is a muted blue - the one hue that does not appear in enough
+ * photos to fight them, which vermilion and the gallery's ochre both do.
+ */
+:root[data-skin="album"] {
+    /* THE PICTURE IS EVERYTHING HERE, so the grid is dense, square and runs
+     * to the edges of the screen: four across on a desktop and two on a
+     * phone, tile against tile with no gap and no rounded corner (hmedia#179,
+     * asked from the phone: it was a 2px hairline), and `--grid-bleed`
+     * paying back the page inset so nothing frames the pictures.
+     *
+     * A square crop is acceptable in a photo library and nowhere else in this
+     * app - a face is centred, and a contact sheet that is a contact sheet is
+     * what makes ten thousand photos scannable. The one screen that
+     * shows ONE photo does not crop: the rule is scoped to `.meme-grid`.
+     *
+     * `--grid-bleed` is stated as the same token the page inset uses, so the
+     * two cannot drift apart - a hand-typed 1rem here becomes a stripe down
+     * both sides the day the inset changes. */
+    --grid-cols-wide: 4 2 6;
+    --grid-cols-narrow: 2 1 3 4 5;
+    --grid-gutter: 0px;
+    --grid-tile: bare;
+    --grid-bleed: var(--page-inset, 1rem);
+    --card-media-ratio: 1;
+    --card-media-fit: cover;
+}
+:root[data-skin="album"] {
+    /* DARKER IN THE LIGHT THEME TOO, which is the whole point of the
+     * decision: "dark by default" would override the viewer's own theme,
+     * which is exactly what the token system exists not to do. This reads as
+     * a photo app in either, and the choice stays theirs.
+     *
+     * The ink is re-measured against THIS ground, per the exception above -
+     * on #cfd6de the kit's own faint would be 3.6:1, under the 5.3 floor. */
+    --base-0: #cfd6de;
+    --base-1: #c3cbd4;
+    --base-2: #b7c0cb;
+    --base-3: #aab4c0;
+    --base-4: #95a1b0;
+    --border: #a9b3bf;
+    --border-strong: #7d8896;
+    --text-muted:   #3d3d3d;   /*  7.4:1 on --base-0 */
+    --text-faint:   #525252;   /*  5.3:1 — the floor, met exactly */
+    --accent:       #2f5d8f;
+    --accent-ink:   #ffffff;
+    --accent-text:  #234a75;
+    --accent-quiet: #dbe6f2;
+}
+@media (prefers-color-scheme: dark) {
+    :root[data-skin="album"]:not([data-theme="light"]) {
+        --base-0: #0e1116;
+        --base-1: #141821;
+        --base-2: #1b212b;
+        --base-3: #262e3a;
+        --base-4: #3a4552;
+        --border: #232a35;
+        --border-strong: #3f4a58;
+        --text-muted:   #bdbdbd;   /*  8.6:1 on --base-2 */
+        --text-faint:   #a1a1a1;   /*  6.3:1 on --base-2 */
+        --accent:       #6fa3dc;
+        --accent-ink:   #0e1116;
+        --accent-text:  #8fb9e8;
+        --accent-quiet: #182231;
+    }
+}
+:root[data-skin="album"][data-theme="dark"] {
+    --base-0: #0e1116;
+    --base-1: #141821;
+    --base-2: #1b212b;
+    --base-3: #262e3a;
+    --base-4: #3a4552;
+    --border: #232a35;
+    --border-strong: #3f4a58;
+    --text-muted:   #bdbdbd;   /*  8.6:1 on --base-2 */
+    --text-faint:   #a1a1a1;   /*  6.3:1 on --base-2 */
+    --accent:       #6fa3dc;
+    --accent-ink:   #0e1116;
+    --accent-text:  #8fb9e8;
+    --accent-quiet: #182231;
+}

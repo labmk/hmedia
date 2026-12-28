@@ -1,0 +1,19 @@
+FROM nginx:alpine
+
+# Remove default nginx static assets
+RUN rm -rf /usr/share/nginx/html/*
+
+# Copy static files
+COPY frontend/public/ /usr/share/nginx/html/
+
+# nginx.conf is a template: $BACKEND_HOST differs between docker-compose
+# (service "backend") and the Kubernetes manifests (service "hmedia-backend"),
+# and the file used to hardcode the latter - so the compose stack's frontend
+# could never reach its own API.
+COPY frontend/nginx.conf /etc/nginx/templates/default.conf.template
+ENV BACKEND_HOST=hmedia-backend
+
+# Expose port
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]

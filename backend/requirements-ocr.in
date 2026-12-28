@@ -1,0 +1,10 @@
+# What RapidOCR needs, named by hand because it is installed with --no-deps (Dockerfile.backend).
+pyclipper
+shapely
+omegaconf
+opencv-python-headless
+colorlog
+tqdm
+six
+PyYAML
+requests

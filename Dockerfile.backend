@@ -1,0 +1,99 @@
+FROM python:3.13-slim
+
+WORKDIR /app
+
+# Install system dependencies
+# ffmpeg is what makes a VIDEO a first-class meme rather than a blob with a
+# filename (2.4.0, app/media.py): one still is taken out of every clip and fed
+# to the OCR, the CLIP embedding and the thumbnailer, so a video is findable by
+# the words burnt into it and by what it looks like, exactly like a JPEG. It
+# costs roughly 250 MB installed and there is no lighter way to decode H.264 -
+# the alternatives were no video at all, or video nobody can search for. It is
+# a CODE dependency, so unlike the CLIP weights it belongs in the image: it has
+# to be the version the code was tested against. The app starts and works
+# without it; video uploads are then refused by name.
+#
+# tesseract-ocr-rus is REQUIRED: the OCR call is lang='eng+rus', and without the
+# Russian traineddata tesseract raises "Failed loading language 'rus'" for every
+# image. That exception is swallowed by extract_text_from_image, so OCR returned
+# "" for every upload - and auto-categorisation, which reads OCR text, was dead
+# with it. libpq-dev is dropped: nothing here talks to PostgreSQL.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    tesseract-ocr-rus \
+    libheif1 \
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+# Installed from the lock, exact versions with hashes: ranges resolved at build time gave two
+# different images from one commit on two days, and a release nobody changed could break
+# (hmtree's uploads, 2026-11-05: a newer Starlette than the tested one).
+COPY backend/requirements.lock backend/requirements-ocr.lock ./
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
+
+# PP-OCRv5 through RapidOCR (6.05.0, purpose `ai/ocr`). `--no-deps` and the
+# dependencies named by hand, because rapidocr requires `opencv_python`, which
+# needs libGL and this slim image has none; opencv-python-headless is the same
+# API without it. Code only: the model files are on the host (tools/
+# fetch_models.py) and rapidocr is handed local paths, so it never downloads.
+# Its dependencies are in requirements.lock (from backend/requirements-ocr.in).
+RUN pip install --no-cache-dir --no-deps --require-hashes -r requirements-ocr.lock
+
+# Copy application code
+COPY backend/ .
+
+# The frontend goes IN. main.py mounts ../frontend/public as StaticFiles, and
+# StaticFiles raises at construction when the directory is missing - so with
+# only backend/ copied, this image could never start at all:
+#   RuntimeError: Directory '/app/../frontend/public' does not exist
+# It is also the house default (the app serves its own frontend) and it matters
+# here specifically: WAN traffic reaches this app through a tunnel that does
+# not traverse nginx, so an app that cannot serve its own UI serves JSON to
+# everyone outside the LAN.
+COPY frontend/public /frontend/public
+
+# Plugin CODE ships in the image, so it is versioned with the app - the same
+# reasoning as COPY VERSION. It used to live only on the host, mounted at
+# runtime, which meant the deployed plugin could be any vintage and nothing
+# recorded which. Operator SECRETS do not ship: the loader prefers a config
+# from PLUGIN_CONFIG_DIR (a host mount) over the placeholder beside the code.
+COPY plugins /app/plugins
+# VERSION is copied INTO the image, never passed as a build-arg, so the running
+# container and the record of it cannot drift.
+COPY VERSION LICENSE THIRD-PARTY.md /app/
+
+# The pinned hmkit contract tools (HMC/docs/s4-plan.md "S4a hmedia"; hm/
+# CLAUDE.md §6b's "byte-identical, never edit here" rule). Small and
+# text-only, used by app/contract.py for routing validation and at test time:
+# `backend/tests/test_mount_s4.py`
+# imports `vendor/hmkit/tools/hmcontract.py`/`hmtoken.py`, and
+# `Dockerfile.tests` builds FROM this image, so without this line every test
+# in that file failed to even collect - not just skipped, since a pytest
+# import error aborts the whole run (found the same way `tests/e2e`'s own
+# `conftest.py` clash does).
+COPY vendor /app/vendor
+
+# Run as a dedicated non-root uid (10160, in the house 101xx band) rather than
+# as root, which is what an image with no USER line does.
+RUN groupadd -g 10160 hmeme && useradd -u 10160 -g 10160 -M -s /usr/sbin/nologin hmeme \
+    && mkdir -p /app/data/memes /app/data/thumbnails /app/data/ocr /app/data/backups \
+    && chown -R 10160:10160 /app
+
+USER 10160:10160
+
+# Two glibc malloc arenas instead of one per thread (8 x cores). The
+# threadpool's 40 threads each grew an arena of decoded photos that was never
+# handed back: hmfoto idled at 2.3-3 GB under a 4 GiB limit and was OOM-killed
+# on 2026-11-16. Measured on a scratch copy: peak 3.60 -> 3.27 GB for the same
+# 40 uploads. See app/allocator.py for the other half.
+ENV MALLOC_ARENA_MAX=2
+
+# onnxruntime's official builds report usage to Microsoft; read once, when the library loads.
+ENV ORT_DISABLE_TELEMETRY=1
+
+# Expose port
+EXPOSE 8000
+
+# Run application
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,31 @@
+{
+  "name": "__APP_NAME__",
+  "short_name": "__APP_NAME__",
+  "description": "__APP_TAGLINE__",
+  "start_url": "__HMEDIA_BASE__/",
+  "scope": "__HMEDIA_BASE__/",
+  "display": "standalone",
+  "background_color": "#141414",
+  "theme_color": "#ff543a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "__ICON_192__",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "__ICON_512__",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "__ICON_MASKABLE__",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

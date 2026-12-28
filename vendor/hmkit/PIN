@@ -1,0 +1,16 @@
+hmkit 7.43.1 @ a8b50c2 (contract 2.29; hmedia declares 2.29 with `ai.gateway`, `widgets`/`wallpaper` and `sync.offline`, its menu is drawn by HMC, backend/app/api/menu.py; spec.md sha256 1345fcf1f6c12f6d67294de8b824fe9f80220edd6f6297c5c66cb49623ed0d33)
+
+The files below are copied byte-for-byte from this commit: contract-check, mount-check,
+deploy-check, hmcontract.py, hmtoken.py, mock-hmc, hm-app.schema.json, hm-settings.schema.json,
+hm-deploy.schema.json, hm-views.schema.json, hm-menu.schema.json, spec.md and vectors.json. ui/hm-bar.js and ui/hm-bar.css stay at the
+earlier pin, hmkit 7.03.0 @ 7dd3699: later changes do not touch them. hmedia uses the pinned classify request validator at runtime and in its offline
+test suite. Update by re-copying from hmkit; never edit vendored files here.
+
+tools/hmstate.py is copied to backend/app/hmstate.py, not here: it runs in the image (the
+Dockerfile copies vendor/ and backend/ alike, but the app imports the package copy). Re-copy it
+with the rest, never edit it. tools/hmai.py is copied to backend/app/hmai.py the same way: the
+client for HMC's AI gateway (`aiassist.py` calls it), copied unmodified from hmkit 7.29.0 @ d7fc786.
+
+mock-hmc is included since 1.65 (hmedia#281; app/import left it with 2.0): hmedia refuses to start without HMC, so CI's live
+gate runs the app against it (its MOCK ONLY app key).
+Not vendored, unused here: sdk-cases.

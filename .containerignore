@@ -1,0 +1,59 @@
+# What must NOT go into the image.
+#
+# `.gitignore` is not this file, and the difference has already cost something:
+# `COPY backend/ .` takes the WHOLE build context, ignoring git entirely, so
+# every one of these shipped inside `localhost/hmeme-backend:v061` and every
+# image before it -
+#
+#   backend/certs/key.pem      a TLS PRIVATE KEY
+#   backend/data/memes/        1,946 of the household's own photos (9.2 MB)
+#   backend/data/thumbnails/   their thumbnails (8.2 MB)
+#   backend/data/hmeme.db      a development database, with its users and their
+#                              password hashes
+#   backend/test.db            the test database
+#
+# An image travels: it is copied to another host, pushed to a registry, handed
+# to somebody debugging. Nothing personal may ride along in one. `/app/data` is
+# also the mount point for the hostPath volume, so a dev database in there is
+# invisible on THIS deployment and is what the app would come up on anywhere
+# the volume is absent - docker-compose, a colleague's laptop, a restore that
+# forgot the mount.
+#
+# The same trap in the same words: hmtree shipped a real family GEDCOM in every
+# image for weeks because being gitignored was never the same as being excluded.
+
+# Personal and runtime data
+backend/data/
+backend/test.db
+backend/certs/
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets and local configuration
+.env
+backend/.env
+.secrets/
+*.pem
+*.key
+
+# Build noise - bytecode from the host's interpreter is not the image's.
+# `**/` is load-bearing: a bare `__pycache__/` matches only the one at the
+# CONTEXT ROOT, so the seven under backend/ came along anyway - measured.
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/node_modules/
+.git/
+.gitignore
+
+# Not part of a running instance
+backups/
+tools/
+*.log
+
+# The compose file's data directory (docker-compose.yml, decision 2).
+hmedia-data/

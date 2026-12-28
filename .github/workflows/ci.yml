@@ -1,0 +1,88 @@
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    container:
+      image: docker.io/library/python:3.13-slim
+    steps:
+      - name: check out this commit
+        uses: actions/checkout@v4
+      - name: the deploy label
+        # contract 1.4 §9: the hm.deploy label this repo publishes, checked before any build.
+        run: python3 vendor/hmkit/tools/deploy-check hm-deploy.json
+
+      - name: European date and time formats
+        run: python3 tools/locale-check .
+
+      # The suite never ran here: this job checked the label, the pins and the locale, and
+      # 1070 tests ran only by hand, 27 minutes serially (HMC#424, 2026-11-14). With its
+      # scratch directory per xdist worker (tests/conftest.py) it takes under a minute.
+      # No apt-get (hmkit guardrails, the hmtrip :v55 outage): the suite already passes
+      # without tesseract, which homesrv's host does not have either.
+      - name: install dependencies
+        run: |
+          set -eu
+          # The image's own lock, so the suite runs on the exact packages that ship.
+          pip install -q --no-input --root-user-action=ignore --require-hashes -r backend/requirements.lock
+          pip install -q --no-input --root-user-action=ignore pytest pytest-asyncio pytest-xdist httpx
+
+      - name: the suite
+        working-directory: backend
+        run: python3 -m pytest -q -p no:cacheprovider -n auto
+
+      - name: the HMC gate, live, standalone path and mounted at /hmeme
+        # hmedia runs only under HMC (hmedia#281, contract 2.0 §4 App state) and refuses to
+        # start without it, so the app runs against the vendored mock-hmc (its MOCK ONLY app key
+        # and its signing keys), once on the root path and once mounted. The script is the one
+        # to run by hand (tools/live_gate.sh); it kills only the processes it started. The
+        # frontend directory is served from the checkout (main.py looks for ../frontend/public),
+        # so unlike hmbi's job no stand-in for a built bundle is needed.
+        run: sh tools/live_gate.sh
+
+
+  publish:
+    # On main after the suite. A published tag is never overwritten: the same tag from another
+    # commit is a VERSION used twice and fails here.
+    needs: tests
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/labmk/hmedia
+    steps:
+      - name: check out this commit
+        uses: actions/checkout@v4
+      - name: build and push
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          ver=$(cat VERSION)
+          tag=v$(printf %s "$ver" | tr -d .)
+          printf %s "$TOKEN" | buildah login -u "$GITHUB_ACTOR" --password-stdin ghcr.io
+          printf %s "$TOKEN" | skopeo login -u "$GITHUB_ACTOR" --password-stdin ghcr.io
+          if rev=$(skopeo inspect --format '{{ index .Labels "org.opencontainers.image.revision" }}' "docker://$IMAGE:$tag" 2>/dev/null); then
+            if [ "$rev" = "$GITHUB_SHA" ]; then echo "$IMAGE:$tag is already published from this commit"; exit 0; fi
+            echo "$IMAGE:$tag is already published from $rev: move VERSION" >&2
+            exit 1
+          fi
+          buildah build --layers=false \
+            --label org.opencontainers.image.version="$ver" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label "hm.deploy=$(python3 -c 'import json; print(json.dumps(json.load(open("hm-deploy.json")), separators=(",", ":")))')" \
+            --label "hm.changes=$(python3 vendor/hmkit/tools/changes-label)" \
+            -t "$IMAGE:$tag" .
+          buildah push "$IMAGE:$tag"

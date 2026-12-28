@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="__HMEDIA_BASE__/vendor/tokens.css">
+<link rel="stylesheet" href="__HMEDIA_BASE__/vendor/hm-bar.css">
+<title>__APP_NAME__ — offline</title>
+<!-- Same constants every other page gets, and the theme/skin paint, so the
+     one screen guaranteed to appear when the network is gone is not the one
+     page that flashes the wrong colours (hkmit contract/spec.md §2 rule 1,
+     - no inline script). -->
+<script src="__HMEDIA_BASE__/base.js"></script>
+<style>
+/* Deliberately self-contained apart from the tokens: this is the page that
+   renders when the network is gone, so it must not depend on anything that
+   might not be in the cache. */
+body {
+  font-family: var(--font-ui); background: var(--bg); color: var(--text);
+  display: grid; place-items: center; min-height: 100vh;
+  padding: var(--space-5); text-align: center;
+}
+.card { max-width: 24rem; display: grid; gap: var(--space-4); }
+h1 { font-size: var(--text-lg); }
+p { color: var(--text-muted); }
+a.btn {
+  display: inline-block; min-height: var(--control-h); line-height: var(--control-h);
+  padding: 0 var(--space-5); border-radius: var(--radius);
+  background: var(--accent); color: var(--accent-ink);
+  text-decoration: none; font-weight: 600;
+}
+</style>
+</head>
+<body>
+  <!-- hm-bar, FIRST IN the body, UNCONDITIONALLY, on THIS page too (hmkit
+       blocks/governance.md: "on every page"). It hides itself standalone. -->
+  <script type="module" src="__HMEDIA_BASE__/vendor/hm-bar.js"></script>
+  <hm-bar></hm-bar>
+  <div class="card">
+    <h1>__APP_NAME__ is offline</h1>
+    <!-- Its own words, not a stack trace. And it says what to do next: a
+         retry link, because the most likely fix is that the signal came back. -->
+    <p>There's no connection right now. Memes you've already opened are here if
+       you turned on offline copies in Settings.</p>
+    <a class="btn" href="__HMEDIA_BASE__/">Try again</a>
+  </div>
+</body>
+</html>

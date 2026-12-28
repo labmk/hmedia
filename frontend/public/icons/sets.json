@@ -1,0 +1,14 @@
+{
+  "memes": {
+    "__ICON_192__": "/icons/icon-192x192.6424aeb6.png",
+    "__ICON_512__": "/icons/icon-512x512.26e37480.png",
+    "__ICON_APPLE__": "/icons/apple-touch-icon.b56cc828.png",
+    "__ICON_MASKABLE__": "/icons/icon-maskable-512.2a2fbbdb.png"
+  },
+  "photos": {
+    "__ICON_192__": "/icons/photos/icon-192x192.f9f832af.png",
+    "__ICON_512__": "/icons/photos/icon-512x512.fe65ac03.png",
+    "__ICON_APPLE__": "/icons/photos/apple-touch-icon.38b91834.png",
+    "__ICON_MASKABLE__": "/icons/photos/icon-maskable-512.9b345479.png"
+  }
+}

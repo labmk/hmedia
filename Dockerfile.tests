@@ -1,0 +1,42 @@
+# The suite, run in the image it ships.
+#
+# WHY THIS FILE EXISTS. The pytest image used to be built by hand, and then the
+# suite was run with a checkout mounted somewhere else while the SHIPPED code
+# stayed at /app. Two things read the wrong copy: the harness prefers
+# `/app/plugins` over the checkout - which once produced seven failures that
+# were nothing of the kind, because a stale image was testing the old plugin -
+# and `test_the_service_worker_cache_name_is_the_app_version` looks at
+# `/app/VERSION` FIRST, so a checkout at 3.8.0 was measured against the image's
+# 3.7.0 and reported a version mismatch that did not exist.
+#
+# Both are one fault: a suite run against a copy of the code that is not the
+# code under test. Building FROM the image under test removes the second copy.
+#
+#   podman build -f Dockerfile.backend -t localhost/hmedia-backend:v380 .
+#   podman build -f Dockerfile.tests   -t localhost/hmedia-pytest:v380 .
+#   podman run --rm localhost/hmedia-pytest:v380
+#
+# The tag must match the backend tag being tested; `--build-arg TAG=` is how,
+# and it is the ONE place a tag is passed in rather than read from VERSION,
+# because a FROM line cannot read a file.
+#
+# THE ARG HAS NO DEFAULT, AND THAT IS THE POINT (2026-09-18). It used to
+# default to `v380`, which is a real image that still exists on this box - so
+# a build that FORGOT `--build-arg` succeeded, ran the whole suite against
+# code from thirteen releases earlier, and came out TAGGED WITH THE NEW
+# NUMBER. Measured: `hmedia-pytest:v550` reported `596 passed` and contained
+# VERSION **3.8.0**, with the test files for categories, tags and Memology -
+# all three removed in 5.3.0 - still in it. A green run against the wrong
+# code, wearing the right label, is worse than no run.
+#
+# With no default, `FROM localhost/hmedia-backend:` is not a valid reference
+# and the build fails where the mistake was made.
+ARG TAG
+FROM localhost/hmedia-backend:${TAG}
+
+USER root
+RUN pip install --no-cache-dir pytest pytest-asyncio pytest-cov httpx
+
+# The database fixture writes, so the suite cannot run on a read-only tree.
+WORKDIR /app
+CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]

@@ -1,0 +1,59 @@
+# Web framework
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.32,<1.0
+python-multipart>=0.0.18
+
+# Database. aiosqlite was MISSING while DATABASE_URL defaults to
+# sqlite+aiosqlite - `pip install -r requirements.txt` produced a tree that
+# could not open its own database. greenlet is what SQLAlchemy's async layer
+# runs on and is likewise not implied by anything else here.
+sqlalchemy>=2.0.36,<2.1
+aiosqlite>=0.20
+greenlet>=3.1
+alembic>=1.14
+
+# Auth. HMC's token is the only way in (hmedia#281): app/sso.py verifies its Ed25519 signature
+# with `cryptography` directly. It used to arrive through python-jose, so it was never pinned
+# on its own; the signing and password libraries (jose, bcrypt, webauthn) went with the local
+# sign-in they served.
+cryptography>=44
+
+# Rate limiting. Imported by app/rate_limiter.py and main.py but absent from
+# this file, so a clean install crashed on import.
+slowapi>=0.1.9
+
+# Models / config
+pydantic>=2.9,<3.0
+pydantic-settings>=2.6
+python-dotenv>=1.0
+
+# Images and OCR
+pillow>=11.0
+# HEIC/HEIF. An iPhone shoots HEIC by DEFAULT, so "upload from the gallery"
+# was rejecting the majority of what the phone offered - measured as 8 of 100
+# accepted, the 8 being the JPEGs. For an app whose primary client is an
+# installed PWA on an iPhone, refusing the phone's own format is refusing the
+# feature. It is a Pillow plugin, so everything downstream (verify, EXIF,
+# thumbnail, OCR) works unchanged once the opener is registered.
+pillow-heif>=0.18
+pytesseract>=0.3.13
+
+# Picture recognition: CLIP ViT-B/32 run in-process (app/recognition.py).
+# onnxruntime MIT, tokenizers Apache-2.0, numpy BSD - the licence rule holds.
+# The WEIGHTS are not here and not in the image: 606 MB that never change with
+# the code, fetched once by tools/fetch_models.py to a host directory.
+onnxruntime>=1.20
+tokenizers>=0.20
+numpy>=1.26
+
+# OCR with PP-OCRv5 (app/ppocr.py, purpose `ai/ocr`, model `ppocrv5-eslav`):
+# rapidocr 3.9.2 (Apache-2.0) is NOT listed here on purpose. It is installed
+# by Dockerfile.backend with `--no-deps`, plus its dependencies named
+# explicitly (pyclipper, shapely, omegaconf, opencv-python-headless, colorlog,
+# tqdm, six, PyYAML, requests). Reason: rapidocr's own requirement is
+# `opencv_python`, which links libGL and the slim image has none; the headless
+# build is the same API without it. Imported lazily, so the app and the tests
+# run without it. Its model files are on the host, not in the image.
+
+# HTTP client (AI + Telegram)
+httpx>=0.27

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<!-- `lang` is corrected to the chosen locale at runtime (app.applyLocaleLang).
+     It matters: a screen reader picks its VOICE from this, so a Russian
+     interface announced as `lang="en"` is read letter-by-letter in an English
+     voice. `en` is only the value before the preference has loaded. -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- viewport-fit=cover, or the notch eats the top bar. The safe-area
+         tokens in tokens.css pay it back. -->
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <!-- So form controls and scrollbars follow the theme. -->
+    <meta name="color-scheme" content="light dark">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <!-- `default`, not `black-translucent`: translucent hands the app the area
+         under the status bar and then it has to be paid back by hand, which is
+         a class of bug hmtree spent four wrong fixes on. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <!-- iOS TAKES THIS AT ADD-TO-HOME-SCREEN and never updates it, so it
+         cannot be set by script after load - it is substituted by the
+         server (main.py) from the deployment's APP_NAME. -->
+    <meta name="apple-mobile-web-app-title" content="__APP_NAME__">
+    <meta name="description" content="__APP_TAGLINE__">
+    <!-- iOS ignores the manifest's theme_color AND its icons array entirely,
+         so these are not redundant with manifest.json. Ship both. -->
+    <meta name="theme-color" content="#ff543a">
+    <link rel="manifest" href="__HMEDIA_BASE__/manifest.json">
+    <link rel="apple-touch-icon" href="__ICON_APPLE__">
+    <link rel="icon" href="__ICON_192__">
+    <link rel="stylesheet" href="__HMEDIA_BASE__/vendor/tokens.css">
+    <link rel="stylesheet" href="__HMEDIA_BASE__/vendor/netdot.css">
+    <link rel="stylesheet" href="__HMEDIA_BASE__/vendor/hm-bar.css">
+    <link rel="stylesheet" href="__HMEDIA_BASE__/styles/main.css">
+    <!-- AFTER tokens.css and main.css: a skin redefines tokens, so it has to
+         win, and it is the last stylesheet for that reason alone. -->
+    <link rel="stylesheet" href="__HMEDIA_BASE__/styles/skins.css">
+    <title>__APP_NAME__</title>
+    <!-- Theme + skin, applied before first paint - moved out of an inline
+         <script> (hkmit contract/spec.md §2 rule 1): a strict CSP (script-src 'self', no
+         'unsafe-inline') cannot allow an inline block, however small. Also
+         declares HM_BASE/HM_APP for every script loaded after it. -->
+    <script src="__HMEDIA_BASE__/base.js"></script>
+</head>
+<body>
+    <!-- hm-bar, FIRST IN the body, UNCONDITIONALLY (hmkit blocks/
+         governance.md, ui/hm-bar.js). Signed in it draws only the HMC button,
+         and puts it first in .header-left (data-hm-bar-slot below): the row
+         of app icons it drew above this header until hmkit 5.24.0 was a
+         second toolbar on a phone. It hides itself when nothing answers
+         at /_hmc/, so standalone costs nothing to render, and mounted it is
+         the only thing that renews the 15-minute hm_access cookie. /_hmc/ is
+         HMC's own prefix, the one root-relative URL a mounted app may use
+         (contract/spec.md §2 rule 2) - it is never put through HM_BASE. -->
+    <script type="module" src="__HMEDIA_BASE__/vendor/hm-bar.js"></script>
+    <hm-bar></hm-bar>
+    <!-- SKIP LINK. The app's top bar is seven controls, and without this a
+         keyboard user tabs through all of them on every single view change.
+         Visually hidden until focused, which is the whole convention. -->
+    <a href="#main-content" class="skip-link" data-i18n="a11y.skip">Skip to content</a>
+    <div id="app">
+        <!-- NO SIGN-IN SCREEN. HMC signs people in (hmedia#281): app.js sends a
+             signed-out page to /_hmc/login?next=<this page>, so there is no form
+             here to type a credential into. What this draws is the two pages that
+             remain: signed in to HMC with no entry for this app (403), and the
+             server not answering. A TEMPLATE, not a hidden div: app.js puts it on
+             the page only when one of those happens, so a normal screen carries no
+             button that nothing can press (hmedia#280). -->
+        <template id="noaccess-tpl">
+            <div id="noaccess-screen" class="login-screen">
+                <div class="login-container">
+                    <h1>__APP_NAME__</h1>
+                    <div id="noaccess-msg" class="error" role="alert"></div>
+                    <a id="noaccess-open" class="btn btn-primary btn-block" href="/_hmc/" data-i18n="auth.open_hmc">Open HMC</a>
+                    <button type="button" id="noaccess-retry" class="btn btn-block" data-i18n="auth.retry" style="display:none">Try again</button>
+                </div>
+            </div>
+        </template>
+
+        <!-- Main App (hidden until authenticated) -->
+        <div id="main-app" class="hidden">
+            <!-- Three zones, and they mean different things (hmkit blocks/ui.md,
+                 "Where they go"): the VIEWS on the left, because a view is where
+                 you are and they are the only mutually exclusive thing here;
+                 ACTIONS on the right, because they are verbs and they appear
+                 only on the screens where they mean something; and the ACCOUNT
+                 at the far right, which is neither, and must not move when the
+                 other two change.
+
+                 Settings, Administration and Logout used to be top-level nav
+                 items. They crowded the one row a phone has, for three things
+                 opened a handful of times a year, beside two opened every day.
+                 They live behind the account button now. Categories went
+                 entirely in 5.3.0, with the feature: everything it filed is
+                 reachable from the search box. -->
+            <header class="header">
+                <!-- The product's name (hmkit design/maui.md, P2), not the instance's:
+                     beside the views on a wide window, a line of its own on a phone,
+                     where up to seven 44px buttons leave it no room. -->
+                <span id="app-name" class="app-name">__PRODUCT_NAME__</span>
+                <div class="header-left" data-hm-bar-slot="nav-btn icon-btn">
+                    <!-- THE MARK IS THE FIRST TAB, and it is a control.
+                         The app's face is what a person tapped to get
+                         here, so pressing it does the thing the app is
+                         for. hmkit `blocks/ui.md`, "Where they go". -->
+                    <nav class="viewicons" role="tablist" aria-label="Views">
+                        <button id="random-btn" class="nav-btn icon-btn mark" role="tab"></button>
+                        <button id="timeline-btn" class="nav-btn icon-btn" role="tab"></button>
+                        <!-- Everybody the photos show (`faces`, docs/architecture.md):
+                             a view of the archive, so a tab, as in iOS Photos. -->
+                        <button id="people-btn" class="nav-btn icon-btn" role="tab" hidden></button>
+                    </nav>
+                </div>
+                <div class="header-right">
+                    <!-- Only on the two view screens: an upload button on the
+                         administration page is a verb with no object. -->
+                    <button id="upload-btn" class="nav-btn icon-btn view-action"></button>
+                    <button id="create-btn" class="nav-btn icon-btn view-action"></button>
+                    <!-- Phase 5's two modules. Drawn only where the profile
+                         declares them - `applyModules()` hides the rest, and a
+                         module this deployment does not have is ABSENT rather
+                         than greyed: a disabled control is a promise the
+                         deployment never made. -->
+                    <button id="map-btn" class="nav-btn icon-btn view-action" hidden></button>
+                    <button id="ai-btn" class="nav-btn icon-btn view-action"></button>
+                    <div class="account-wrap">
+                        <button id="account-btn" class="nav-btn icon-btn" aria-haspopup="menu" aria-expanded="false"></button>
+                        <div id="account-menu" class="account-menu hidden" role="menu"></div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- OUTSIDE #main-content on purpose.
+                 A confirmation has to outlive the re-render that follows the
+                 action it confirms. "User created!" was written into a div
+                 inside #main-content and then loadAdminView() replaced the
+                 whole of #main-content in the next statement - so the account
+                 was created and the admin was told nothing at all, which is
+                 indistinguishable from the button doing nothing. -->
+            <div id="flash" class="flash hidden" role="status" aria-live="polite"></div>
+
+            <!-- `tabindex="-1"` so focus can be MOVED here after a view
+                 change: this is a single-page app, so navigating replaces the
+                 contents and focus otherwise falls back to <body> - a keyboard
+                 user is returned to the top of the document and a screen
+                 reader says nothing at all. -->
+            <main id="main-content" tabindex="-1">
+                <!-- Dynamic content will be loaded here -->
+            </main>
+
+            <!-- What changed, for a screen reader. Separate from the flash,
+                 which is a visible message with its own life: this is only
+                 ever the name of the view that was just opened, and it is
+                 empty the rest of the time. -->
+            <div id="view-announce" class="visually-hidden" role="status" aria-live="polite"></div>
+            <div id="offline-indicator" class="offline hidden" data-i18n="offline">Offline Mode - Read Only
+            </div>
+        </div>
+    </div>
+
+    <!-- FIRST, so it is watching before anything else can fail (applog.js). -->
+    <script src="__HMEDIA_BASE__/applog.js"></script>
+    <script src="__HMEDIA_BASE__/utils/api.js"></script>
+    <!-- Reads a Telegram Desktop export (see the file). Loaded before app.js,
+         which calls into it from the upload view. -->
+    <script src="__HMEDIA_BASE__/tgexport.js"></script>
+    <script type="module" src="__HMEDIA_BASE__/app.js"></script>
+    <!-- The connection light. Rendered HIDDEN and only ever filled in by
+         script: with JavaScript off it shows nothing, because a permanently
+         grey light claiming to know something is worse than no light.
+         vendor/netdot.js builds the glyph; main.css only places it. -->
+    <div id="netdot" class="netdot" hidden></div>
+</body>
+</html>

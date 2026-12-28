@@ -1,0 +1,95 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environment
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment variables
+.env
+
+# Data directories (runtime state; never committed)
+# NOTE: must be /data/* not /data/ - git cannot re-include a file
+# under an excluded DIRECTORY, so `!data/.gitkeep` under `data/` is a no-op.
+/data/*
+!/data/.gitkeep
+backend/data/
+
+# Backups
+backups/
+
+# Node modules (if using npm for frontend)
+node_modules/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docker
+.docker/
+
+# Kubernetes secrets (should not be committed)
+# The signing key config.py generates beside the DB when SECRET_KEY is unset
+.secret_key
+# TLS material - a private key must never be committed
+certs/
+*.pem
+*.key
+
+# Test / tooling artefacts
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.db
+# SQLite's rollback journal and WAL, which a test run leaves behind. `*.db`
+# does not cover them - the suffix is on the END of the name.
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# THE PLACES REFERENCE IS COMMITTED, deliberately, against the rule above.
+#
+# 34,357 places with their coordinates and localised names, 6 MB, built from
+# GeoNames and CLDR. Derived data has no business being FETCHED AT BUILD TIME
+# (hmtrip shipped nothing for a day when an upstream answered 429), so it is
+# in the repository like any other input.
+#
+# The exclusion above is a pattern rather than a directory, so this negation
+# works. Git cannot re-include a file under an EXCLUDED DIRECTORY - the trap
+# hmtree hit - which is why the rule above is `/data/*` and not `/data/`.
+!backend/app/data/places.sqlite
+
+# The compose file's data directory (docker-compose.yml, decision 2).
+hmedia-data/
