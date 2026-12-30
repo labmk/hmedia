@@ -2,6 +2,10 @@
 
 One section per release, newest first; majors 7 and earlier are in the `the archive` repo.
 
+## Documentation (8.15.0)
+
+- Choose HMFoto or HMeme and check recognition and search requirements.
+
 ## What others can do (8.14.9)
 
 - `CONTRIBUTING.md` says what anyone can do with the project and how a change gets in.
