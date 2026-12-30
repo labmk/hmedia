@@ -1,39 +1,30 @@
 # HMedia
 
-HMedia is a private archive for the pictures and videos of a household. It collects them from Telegram
-channels, phones and old folders in one place on your own server, and reads the words inside them:
-search finds what a picture says and shows, not only its file name.
+**A self-hosted library for photos and videos from phones, existing folders and Telegram.**
 
-It is for a few people who share an archive, not a public gallery. Everyone with access can correct a
-caption. Nothing leaves the server unless the household turns AI on and HMC picks an outside model.
+Install **HMFoto** for family photographs or **HMeme** for memes and shared media.
+Each installation keeps a separate collection. Both let you browse by date and edit captions.
+Picture search needs additional model files. Text recognition on photos and AI features are optional.
 
 ![HMFoto's timeline: a grid of invented sample pictures, with the search, favourites and tools buttons above it](docs/images/main.png)
 
-## What you get
+## Choose a library
 
-- **Everything in one place**: JPEG, PNG, GIF, WEBP, HEIC, MP4, MOV, M4V, WebM, 3GP, from files,
-  drag and drop, the clipboard, phones, a Telegram channel or a channel's exported history.
-- **Search by what is written** in a picture or video, by its description, and by what it looks like.
-- **A timeline** by the date a picture is from; tap for full screen, pinch for more tiles.
-- **Corrections stick**: a person's edit is never overwritten by a machine.
-- **Photos**: albums, a map of places with home on it, faces and people, labels such as art and
-  food, dust and glare correction you review before it is kept.
-- **Memes**: a random one, a meme maker, a Telegram bot that answers with a meme.
-- **Phones follow the library**: what a phone uploaded, deleted or put in an album stays in step.
-- **Installs like an app**, with offline copies; English, German and Russian; System, Light, Dark.
+| Library | Tools |
+|---|---|
+| HMFoto | Organise albums, explore locations, identify people and review image corrections. |
+| HMeme | Browse random memes, create your own and configure a Telegram bot. |
+
+Import files by dragging, pasting or uploading them. You can also import exported Telegram
+history. HMedia preserves manual caption edits during automatic processing.
 
 ## Install
 
-HMedia runs only under [HMC](https://github.com/labmk/HMC), a control panel for a small home
-server that installs, updates and backs up apps like this one. HMC also signs people in.
+In the [HMC](https://github.com/labmk/HMC) **App Store**, choose **HMFoto** or **HMeme** and press **Install**.
 
-In HMC open the **App Store**, choose HMFoto or HMeme, and press **Install**.
-
-First use:
-
-- Picture search needs model files, fetched once (see [Running it](docs/operations.md)).
-- AI, text recognition on photos and the Telegram bot are off until the household turns them on in
-  HMC. The bot's token is set under **Plugins** in the app's menu.
+- Download the [model files for picture search](docs/operations.md) before searching by visual similarity.
+- Enable AI or photo text recognition in HMC if you need them. Check the provider before enabling hosted processing.
+- To use the optional Telegram bot, enable it in HMC and enter its token under **Plugins**.
 
 ## Limits
 
