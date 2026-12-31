@@ -14,3 +14,6 @@ client for HMC's AI gateway (`aiassist.py` calls it), copied unmodified from hmk
 mock-hmc is included since 1.65 (hmedia#281; app/import left it with 2.0): hmedia refuses to start without HMC, so CI's live
 gate runs the app against it (its MOCK ONLY app key).
 Not vendored, unused here: sdk-cases.
+
+Views spec, hm-views.schema.json and hmcontract.py: hmkit 7.62.3 @
+2b51e47193d5a39573ca63ce3e105c942bba6c4d (contract 2.36 localized action inputs).

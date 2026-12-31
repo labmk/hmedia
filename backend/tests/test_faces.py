@@ -385,7 +385,8 @@ async def test_views_merge_joins_two_people_as_the_web_does(
     person = next(e for e in views.document("photos")["entities"] if e["kind"] == "person")
     merge = next(a for a in person["actions"] if a["id"] == "merge")
     assert merge["method"] == "POST" and merge["path"] == "api/hm/people/{id}/merge"
-    assert merge["form"] == [{"key": "into", "type": "item", "of": "person", "label": "Person"}]
+    assert merge["form"] == [{"key": "into", "type": "item", "of": "person", "label": "Person",
+                                           "labels": {"en": "Person", "ru": "Человек", "de": "Person"}}]
 
     h = {"Authorization": f"Bearer {auth_token}"}
     for _ in range(3):

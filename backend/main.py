@@ -638,7 +638,7 @@ async def hm_app_contract():
         # 2.22: `widgets` and `wallpaper` (spec.md §11, app/api/widgets.py) for HMC's widget feed.
         # 2.25: `sync.offline`, the photos' thumbnails and originals as storage classes
         # (spec.md §16, app/api/carried.py).
-        "contract": "2.29",
+        "contract": "2.36",
         "app": mount.APP_ID,
         "name": _app_name(),
         "version": settings.VERSION,

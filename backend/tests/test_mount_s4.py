@@ -79,7 +79,7 @@ async def test_contract_document(client):
     doc = r.json()
     errs = hc.validate(doc)
     assert errs == [], errs
-    assert doc["contract"] == "2.29"
+    assert doc["contract"] == "2.36"
     assert doc["app"] == mount.APP_ID
     assert doc["base_path"] == (mount.BASE or "/")
     assert doc["name"].startswith("HM")

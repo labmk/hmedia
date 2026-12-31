@@ -193,7 +193,8 @@ def test_the_editing_actions_are_declared():
     photo = {a["id"]: a for a in views.document()["entities"][0]["actions"]}
     for aid, path in (("album-add", "add"), ("album-remove", "remove"), ("album-new", "new")):
         assert photo[aid]["many"] is True and photo[aid]["path"] == f"api/hm/collections/{path}"
-    assert photo["album-add"]["form"] == [{"key": "album", "type": "item", "of": "collection", "label": "Album"}]
+    assert photo["album-add"]["form"] == [{"key": "album", "type": "item", "of": "collection", "label": "Album",
+                                           "labels": {"en": "Album", "ru": "Альбом", "de": "Album"}}]
 
 
 async def test_rename_add_remove_reorder_keep_the_identity(client, rt):  # noqa: F811

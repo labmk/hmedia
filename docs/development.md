@@ -21,7 +21,8 @@ cd backend && python3 -m pytest -q -p no:cacheprovider -n auto
 ```
 
 A test stays when it checks what a person sees or does, a contract or security boundary, or a path
-in daily use.
+in daily use. Native action forms return translated fields and help for every profile,
+with English text alongside the translations.
 
 ## Browser harnesses
 

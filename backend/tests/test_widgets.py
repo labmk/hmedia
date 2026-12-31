@@ -38,7 +38,7 @@ async def _photo(client, rt, color, **fields):  # noqa: F811
 
 async def test_document_declares_widgets_and_wallpaper(client):
     doc = (await client.get("/.well-known/hm-app.json")).json()
-    assert doc["contract"] == "2.29"
+    assert doc["contract"] == "2.36"
     assert doc["widgets"] == "api/hm/widgets" and doc["wallpaper"] == "api/hm/wallpaper"
 
 
