@@ -148,7 +148,7 @@ async def test_only_the_governor_gets_the_menu(
 async def test_the_document_declares_the_menu(client: AsyncClient):
     doc = (await client.get(_u("/.well-known/hm-app.json"))).json()
     assert doc["menu"] == "api/menu"
-    assert doc["contract"] == "2.29"
+    assert doc["contract"] == "2.36"
     assert hc.validate(doc) == []
 
 

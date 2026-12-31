@@ -136,6 +136,13 @@ def _label(en: str, ru: str, de: str) -> dict:
     return {"en": en, "ru": ru, "de": de}
 
 
+def _form_input(key: str, type_: str, labels: dict, *, helps: dict | None = None, **options) -> dict:
+    item = {"key": key, "type": type_, "label": labels["en"], "labels": labels, **options}
+    if helps:
+        item.update(help=helps["en"], helps=helps)
+    return item
+
+
 def _lang_filter(p: profiles.Profile) -> bool:
     """The web offers its language chip on the memes profile only (app.js
     `offersLangFilter`)."""
@@ -203,14 +210,17 @@ def document(profile_key: Optional[str] = None, *, text_available: Optional[bool
                        "label": _label("Label", "Метка", "Etikett")})
         filters.append({"key": "label"})
     form = [
-        {"key": "description", "type": "string", "label": "Description"},
-        {"key": "favorite", "type": "bool", "label": "Favourite"},
+        _form_input("description", "string", _label("Description", "Описание", "Beschreibung")),
+        _form_input("favorite", "bool", _label("Favourite", "Избранное", "Favorit")),
     ]
     show_text = text_available if text_available is not None else profiles.runs("ocr", p.key)
     if show_text:
         fields.append({"key": "text", "type": "text", "label": _label("Text", "Текст", "Text")})
-        form.append({"key": "text", "type": "string", "label": "Text",
-                     "help": "What is written on it; a correction is kept over the machine's"})
+        form.append(_form_input("text", "string", _label("Text", "Текст", "Text"), helps=_label(
+            "What is written on it; a correction is kept over the machine's",
+            "Текст на изображении. Исправление сохраняется вместо распознанного текста.",
+            "Text im Bild. Deine Korrektur ersetzt den automatisch erkannten Text.",
+        )))
     if profiles.has_module("people", p.key):
         fields.append({"key": "people", "type": "text", "many": True,
                        "label": _label("People", "Люди", "Personen")})
@@ -281,13 +291,13 @@ def document(profile_key: Optional[str] = None, *, text_available: Optional[bool
               if p.key == "photos" else []),
             {"id": "report", "label": _label("Report a problem", "Сообщить о проблеме", "Problem melden"), "method": "POST",
              "path": ITEMS + "/{id}/report",
-             "form": [{"key": "body", "type": "string", "label": "What is wrong"}]},
+             "form": [_form_input("body", "string", _label("What is wrong", "Что не так", "Was ist das Problem?"))]},
         ] + ([{"id": "describe", "label": _label("Describe", "Описать", "Beschreiben"), "method": "PATCH",
                "path": ITEMS + "/{id}", "prepare": ITEMS + "/{id}/describe",
-               "form": [{"key": "description", "type": "string", "label": "Description"}]}]
+               "form": [_form_input("description", "string", _label("Description", "Описание", "Beschreibung"))]}]
              if profiles.has_module("ai", p.key) else []) + ([{"id": "date", "label": _label("Change date", "Изменить дату", "Datum ändern"), "method": "POST",
                "path": ITEMS + "/date", "many": True,
-               "form": [{"key": "taken", "type": "date", "label": "Date"}]}]
+               "form": [_form_input("taken", "date", _label("Date", "Дата", "Datum"))]}]
              if profiles.has_module("bulk", p.key) else [])
            + (collections.photo_actions() if profiles.has_module("collections", p.key) else []),
     }]
@@ -339,10 +349,10 @@ def _person_entity(noun: dict) -> dict:
         "gallery": {"tile": "square", "columns": [3, 4]},
         "actions": [{"id": "rename", "label": _label("Name", "Имя", "Name"), "method": "PATCH",
                      "path": PEOPLE + "/{id}",
-                     "form": [{"key": "name", "type": "string", "label": "Name"}]},
+                     "form": [_form_input("name", "string", _label("Name", "Имя", "Name"))]},
                     {"id": "merge", "label": _label("Same person as", "Тот же человек, что", "Dieselbe Person wie"),
                      "method": "POST", "path": PEOPLE + "/{id}/merge",
-                     "form": [{"key": "into", "type": "item", "of": feed.PERSON, "label": "Person"}]}],
+                     "form": [_form_input("into", "item", _label("Person", "Человек", "Person"), of=feed.PERSON)]}],
     }
 
 

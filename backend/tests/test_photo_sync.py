@@ -65,7 +65,7 @@ async def bin_(client, token, rev, *items, key=None, confirmed=False, device="ph
 
 async def test_document_declares_photo_sync(client):
     doc = (await client.get("/.well-known/hm-app.json")).json()
-    assert doc["contract"] == "2.29"
+    assert doc["contract"] == "2.36"
     assert doc["photo_sync"] == {"path": "api/hm/photo-sync", "rows": photo_sync.ROWS, "corrections": True}
 
 

@@ -507,13 +507,16 @@ async def web_order(db: AsyncSession, user: User, cid: str) -> list[tuple[int, O
 
 
 def entity(photo_kind: str) -> dict:
-    """The views entity (§13); the actions' forms use contract 1.39 inputs."""
-    from app.api.views import _label, _t
+    """The views entity (§13); the actions carry localized labels and help."""
+    from app.api.views import _form_input, _label, _t
     form = [
-        {"key": "title", "type": "string", "label": "Title"},
-        {"key": "items", "type": "items", "of": photo_kind, "label": "Photos"},
-        {"key": "chapters", "type": "lines", "label": "Chapters",
-         "help": "One per line, '<position>: <name>', the position of its first photo"},
+        _form_input("title", "string", _label("Title", "Название", "Titel")),
+        _form_input("items", "items", _label("Photos", "Фото", "Fotos"), of=photo_kind),
+        _form_input("chapters", "lines", _label("Chapters", "Главы", "Kapitel"), helps=_label(
+            "One per line, '<position>: <name>', the position of its first photo",
+            "По одной главе на строку: «<позиция>: <название>». Укажи позицию первого фото главы.",
+            "Ein Kapitel pro Zeile: „<Position>: <Name>“. Verwende die Position des ersten Fotos.",
+        )),
     ]
     return {
         "kind": KIND,
@@ -536,7 +539,7 @@ def entity(photo_kind: str) -> dict:
              "path": COLLECTIONS, "form": form},
             {"id": "rename", "label": _t("albums.rename"), "method": "PATCH",
              "path": COLLECTIONS + "/{id}",
-             "form": [{"key": "title", "type": "string", "label": "Title"}]},
+             "form": [_form_input("title", "string", _label("Title", "Название", "Titel"))]},
             # The id stays `replace`: HMCrunchy republishes through the relay
             # by it. The label says what a person does with it (#262).
             {"id": "replace", "label": _t("albums.edit_photos"), "method": "PUT",
@@ -552,8 +555,8 @@ def photo_actions() -> list[dict]:
     """Select mode on the photo list (§13 `many`, #262): add to, remove from
     or start an album. `album` is an `item` input (1.30), drawn by clients
     that do not know 1.39's `items`."""
-    album = {"key": "album", "type": "item", "of": KIND, "label": "Album"}
-    from app.api.views import _t
+    from app.api.views import _form_input, _label, _t
+    album = _form_input("album", "item", _label("Album", "Альбом", "Album"), of=KIND)
     return [
         {"id": "album-add", "label": _t("albums.add"), "method": "POST",
          "path": COLLECTIONS + "/add", "many": True, "form": [album]},
@@ -561,5 +564,5 @@ def photo_actions() -> list[dict]:
          "method": "POST", "path": COLLECTIONS + "/remove", "many": True, "form": [album]},
         {"id": "album-new", "label": _t("albums.new"), "method": "POST",
          "path": COLLECTIONS + "/new", "many": True,
-         "form": [{"key": "title", "type": "string", "label": "Title"}]},
+         "form": [_form_input("title", "string", _label("Title", "Название", "Titel"))]},
     ]

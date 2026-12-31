@@ -53,7 +53,14 @@ def test_every_label_is_in_every_language(key):
         elif isinstance(node, list):
             for v in node:
                 yield from short(v)
-    assert list(short(views.document(key))) == []
+    document = views.document(key, text_available=True)
+    assert list(short(document)) == []
+    for entity in document["entities"]:
+        for action in entity.get("actions", []):
+            for field in action.get("form", []):
+                assert field["labels"]["en"] == field["label"]
+                if "help" in field:
+                    assert field["helps"]["en"] == field["help"]
 
 
 @pytest.mark.parametrize("lang, says", [("de", "KI"), ("ru", "ИИ"), ("en", "AI"), ("fr", "AI")])
